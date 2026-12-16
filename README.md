@@ -1,0 +1,105 @@
+![Glint showing sample five-hour and weekly ChatGPT quotas in the expanded notch](docs/images/glint.png)
+
+<p align="center">
+  <strong>macOS 14+ · Swift &amp; AppKit · MIT</strong><br>
+  <a href="README.tr.md">Türkçe</a> ·
+  <a href="#installation">Install</a> ·
+  <a href="#supported-services">Services</a> ·
+  <a href="docs/integrations.md">User guide</a> ·
+  <a href="PRIVACY.md">Privacy</a>
+</p>
+
+# Glint
+
+Glint puts **remaining AI usage, reset times and agent activity** at the top of your Mac’s display. It works with or without a camera notch. Click to compare quota windows, then press Escape to get back to work.
+
+If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
+
+> **Source preview** · Build Glint on your Mac using Xcode. The interface is in Turkish. There is no prebuilt app, Homebrew cask or Windows version yet. The images use sample data.
+
+## Installation
+
+The app targets macOS 14 or later. Building requires a Mac that can run **Xcode 26 or newer**, with full Xcode selected as the active developer directory. Open Xcode once to complete setup. The first build needs internet access to fetch [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7).
+
+```sh
+git clone https://github.com/CetinHasan/Glint.git
+cd Glint
+./script/build_and_run.sh --install
+```
+
+You can also [download the source ZIP](https://github.com/CetinHasan/Glint/archive/refs/heads/main.zip), extract it, open Terminal in the extracted folder and run `bash script/build_and_run.sh --install`.
+
+The script builds, locally signs and opens `~/Applications/Glint.app`. No paid Apple Developer account is required. Look at the **top center of the screen**. Glint runs without a Dock icon. The installer stops if a copy already exists. See [updating or removing Glint](#updating-or-removing-glint).
+
+### First launch
+
+1. Right-click the notch and choose **Glint Ayarları**. You can also change displays from the right-click menu.
+2. In **Servisler**, enable the providers you want and review each permission. Use **Yeniden tara** to rescan after installing a provider app.
+3. Click the notch and choose a logo. Each bar shows the percentage **remaining**. The date next to it is the next reset when the provider supplies one.
+4. Optionally connect a background agent under **Görevler** or turn on quota alerts under **Bildirimler**.
+
+## Supported services
+
+A separate CLI is optional when a supported desktop source is available. Sign in through the provider’s own app or tool. Availability varies by account, plan and app version.
+
+| Quota group | Desktop source | Other supported source | Task events |
+| --- | --- | --- | --- |
+| ChatGPT | Compatible Codex helper bundled with ChatGPT for Mac | Signed Codex app-server | Codex |
+| Claude | Recent local usage record from Claude Desktop | Claude Code status line | Claude Code |
+| Antigravity | Local quota service while the desktop app is running | Signed `agy` CLI | Antigravity |
+| Grok | Saved weekly usage from Grok Bot | Signed `agent-host` | Cursor / Grok Build |
+
+**Cursor alone can report tasks without providing a Grok quota.** Glint displays one reading per group. It never adds percentages from different accounts. Desktop caches can be missing or stale, and Glint cannot force the provider to update them. [Source selection, account differences and fallback rules](docs/integrations.md#data-sources).
+
+## Inside Glint
+
+| Appearance · Görünüm | Services · Servisler |
+| --- | --- |
+| ![Preview of an aurora effect around the ChatGPT logo](docs/images/appearance.png) | ![Individual quota permissions and source selection](docs/images/services.png) |
+| Preview ten effects in provider colors. Choose a logo or logo with percentage, and optionally enable Liquid Glass for the expanded panel. | Connect each group separately. Revoking access stops checks and clears that group’s in-memory readings. |
+| **Notifications · Bildirimler** | **Background tasks · Görevler** |
+| ![Preview of a weekly quota renewal notification](docs/images/notifications.png) | ![Connection status for four coding agents](docs/images/tasks.png) |
+| Preview exhaustion and renewal alerts. **Test gönder** sends a sample through macOS. | Connect agents individually, check their configuration and remove Glint’s commands. |
+
+### Background tasks
+
+Without task events the icon follows the last enabled app you focused. Connect an agent through **Görevler → Bağla** to keep its activity visible when you switch apps. Review the proposed changes to the agent’s settings, then start a new task.
+
+| Effect | What happened |
+| --- | --- |
+| Faster motion in the provider’s color | A task is running |
+| Orange | An agent needs your approval |
+| Green or red for three seconds | The last active task reported success or failure |
+
+Pending approvals take priority. Ordinary ChatGPT and Grok Bot chats do not produce these events. [Connection steps, hook files and troubleshooting](docs/integrations.md#background-tasks).
+
+### Quota alerts
+
+Enable **Kota bildirimleri** and grant macOS notification permission under **Bildirimler**. Keep Glint running. It normally checks eligible sources about every five minutes and near known resets. **Renewal requires fresh data** confirming that usage is available again. A reset time alone cannot trigger a notification.
+
+## Privacy
+
+Glint has no account, backend or telemetry. It detects installed apps locally and asks for permission before reading quotas. Provider tools may contact their own services. Glint runs outside App Sandbox and requires neither screen recording nor Accessibility access.
+
+Task tracking is optional. A local helper can receive private text in agent events. It forwards only event types and temporary identifier digests to Glint. Glint does not save prompts, responses or session tokens. Preferences and approved provider configuration changes persist on this Mac. [Privacy details in Turkish](PRIVACY.md) · [Integration details in English](docs/integrations.md).
+
+## Updating or removing Glint
+
+1. Before moving the app, disconnect task commands under **Görevler → … → Bağlantıyı kaldır**. If you connected the Claude Code status line, remove it under **Servisler → Claude Code bağlantısı** too.
+2. Quit with the power button in settings. Move `~/Applications/Glint.app` to the Trash. Restart any agent sessions that still reference the old path.
+3. To update, run `git pull --ff-only` inside your clone or extract a new ZIP. Repeat the install command and reconnect your agents.
+
+## Development
+
+```sh
+swift test -c release
+CONFIGURATION=release ./script/build_and_run.sh --verify
+```
+
+Verification launches a development copy in `dist/Glint.app` with separate preferences and notification permission. Quit the installed copy first. Keep hooks pointed at the installation you intend to use. A local build uses ad hoc signing. A downloadable release still needs Developer ID signing and notarization.
+
+[Diagnostics](docs/integrations.md#diagnostics) · [Distribution checks](docs/integrations.md#privacy-and-distribution)
+
+## License
+
+[MIT](LICENSE). Provider marks belong to their respective owners. Glint reads icons from locally installed apps. The app bundle includes the BSD license for Zstandard.
