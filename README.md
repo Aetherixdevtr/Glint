@@ -15,7 +15,7 @@ Glint puts **remaining AI usage, reset times and agent activity** at the top of 
 
 If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
 
-**[Download Glint 0.1.0 for Mac](https://github.com/CetinHasan/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/CetinHasan/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Release notes](https://github.com/CetinHasan/Glint/releases/tag/v0.1.0)
+**[Download Glint 0.1.0 for Mac](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.1.0)
 
 macOS 14+ · Apple Silicon and Intel · Turkish interface · Screenshots use sample data.
 
@@ -44,12 +44,12 @@ shasum -a 256 -c Glint-0.1.0-community.dmg.sha256
 The app targets macOS 14 or later. Building requires a Mac that can run **Xcode 26 or newer**, with full Xcode selected as the active developer directory. Open Xcode once to complete setup. The first build needs internet access to fetch [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7).
 
 ```sh
-git clone https://github.com/CetinHasan/Glint.git
+git clone https://github.com/Aetherixdevtr/Glint.git
 cd Glint
 ./script/build_and_run.sh --install
 ```
 
-You can also [download the source ZIP](https://github.com/CetinHasan/Glint/archive/refs/heads/main.zip), extract it, open Terminal in the extracted folder and run `bash script/build_and_run.sh --install`.
+You can also [download the source ZIP](https://github.com/Aetherixdevtr/Glint/archive/refs/heads/main.zip), extract it, open Terminal in the extracted folder and run `bash script/build_and_run.sh --install`.
 
 The script builds, locally signs and opens `~/Applications/Glint.app`. No paid Apple Developer account is required. Look at the **top center of the screen**. Glint runs without a Dock icon. The installer stops if a copy already exists. See [updating or removing Glint](#updating-or-removing-glint).
 

@@ -92,10 +92,10 @@ cask "glint" do
   version "$version"
   sha256 "$checksum"
 
-  url "https://github.com/CetinHasan/Glint/releases/download/v#{version}/Glint-#{version}.dmg"
+  url "https://github.com/Aetherixdevtr/Glint/releases/download/v#{version}/Glint-#{version}.dmg"
   name "Glint"
   desc "Track AI usage limits and agent activity in the Mac notch"
-  homepage "https://github.com/CetinHasan/Glint"
+  homepage "https://github.com/Aetherixdevtr/Glint"
 
   depends_on macos: ">= :sonoma"
 
