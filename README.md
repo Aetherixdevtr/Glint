@@ -33,6 +33,8 @@ The script builds, locally signs and opens `~/Applications/Glint.app`. No paid A
 
 ### First launch
 
+On a new Mac, all providers and background connections start disabled. Glint reads preferences from the current macOS account. Reinstalling on the same account can retain previous settings.
+
 1. Right-click the notch and choose **Glint Ayarları**. You can also change displays from the right-click menu.
 2. In **Servisler**, enable the providers you want and review each permission. Use **Yeniden tara** to rescan after installing a provider app.
 3. Click the notch and choose a logo. Each bar shows the percentage **remaining**. The date next to it is the next reset when the provider supplies one.
@@ -96,7 +98,7 @@ swift test -c release
 CONFIGURATION=release ./script/build_and_run.sh --verify
 ```
 
-Verification launches a development copy in `dist/Glint.app` with separate preferences and notification permission. Quit the installed copy first. Keep hooks pointed at the installation you intend to use. A local build uses ad hoc signing. A downloadable release still needs Developer ID signing and notarization.
+Verification launches a development copy in `dist/Glint.app` with separate preferences and notification permission. Quit the installed copy first. Keep hooks pointed at the installation you intend to use. A local build uses ad hoc signing. See [packaging](docs/packaging.md) for the universal DMG, Developer ID signing and Homebrew release process.
 
 [Diagnostics](docs/integrations.md#diagnostics) · [Distribution checks](docs/integrations.md#privacy-and-distribution)
 

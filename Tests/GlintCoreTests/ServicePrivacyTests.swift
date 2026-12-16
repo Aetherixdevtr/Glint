@@ -4,6 +4,17 @@ import Darwin
 import Testing
 
 struct ServicePrivacyTests {
+    @Test func newInstallationHasNoQuotaSourcesOrTaskAccess() {
+        let domain = "glint.tests.fresh." + UUID().uuidString
+        for service in Assistant.allCases {
+            #expect(!ServicePrivacy.permits(service, domain: domain))
+            #expect(!ServicePrivacy.permitsActivity(service, domain: domain))
+        }
+        #expect(ServicePrivacy.claudeSource(domain: domain) == nil)
+        #expect(ServicePrivacy.antigravitySource(domain: domain) == nil)
+        #expect(ServicePrivacy.grokSource(domain: domain) == nil)
+    }
+
     @Test func explicitConsentIsPerServiceAndRevocable() throws {
         let name = "glint.tests." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: name))

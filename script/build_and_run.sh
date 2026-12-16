@@ -3,13 +3,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-run}"
 case "$mode" in
-  run|--verify|--install|--debug|--logs|--telemetry) ;;
+  run|--verify|--install|--package|--debug|--logs|--telemetry) ;;
   *) echo "Usage: $0 [--verify|--install|--debug|--logs|--telemetry]" >&2; exit 2 ;;
 esac
 config="${CONFIGURATION:-debug}"
 bundle="$PWD/dist/Glint.app"
 bundle_id="com.cetinhasan.Glint"
-if [[ "$mode" == --install ]]; then
+if [[ "$mode" == --package ]]; then
+  # Only package_dmg.sh uses this path. Never register, launch or replace a live app.
+  config=release
+  bundle="${2:?Missing staging directory}/Glint.app"
+  mkdir "$bundle"
+  bundle_id="com.cetinhasan.Glint.macOS"
+elif [[ "$mode" == --install ]]; then
   config=release
   destination="$HOME/Applications/Glint.app"
   if [[ -e "$destination" || -L "$destination" ]]; then
@@ -27,10 +33,15 @@ binary="$bundle/Contents/MacOS/Glint"
 find_glint() {
   ps -axo pid=,comm= | awk -v path="$binary" '$2 == path || substr($0, index($0, "/")) == path { print $1 }'
 }
-while read -r pid; do
-  if [[ -n "$pid" ]]; then kill "$pid"; fi
-done < <(find_glint)
-swift build -c "$config" --product Glint
+build_args=(-c "$config")
+if [[ "$mode" == --package ]]; then
+  build_args+=(--arch arm64 --arch x86_64)
+else
+  while read -r pid; do
+    if [[ -n "$pid" ]]; then kill "$pid"; fi
+  done < <(find_glint)
+fi
+swift build "${build_args[@]}" --product Glint
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 icon="$bundle/Contents/Resources/Glint.icns"
 catalog="$bundle/Contents/Resources/Assets.car"
@@ -52,9 +63,15 @@ if [[ ! -s "$icon" || ! -s "$catalog" || Assets/Glint.png -nt "$catalog" || Asse
   [[ -s "$icon" && -s "$catalog" ]]
   icon_changed=true
 fi
-cp LICENSE "$bundle/Contents/Resources/LICENSE"
+install -m 644 LICENSE "$bundle/Contents/Resources/LICENSE"
 install -m 644 .build/checkouts/zstd/LICENSE "$bundle/Contents/Resources/LICENSE-zstd"
-cp "$(swift build -c "$config" --show-bin-path)/Glint" "$binary"
+install -m 755 "$(swift build "${build_args[@]}" --show-bin-path)/Glint" "$binary"
+if [[ "$mode" == --package ]]; then
+  strip -S -x "$binary"
+  architectures=" $(lipo -archs "$binary") "
+  [[ "$architectures" == *" arm64 "* && "$architectures" == *" x86_64 "* ]] ||
+    { echo 'Expected a universal binary.' >&2; exit 1; }
+fi
 cat > "$bundle/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -75,6 +92,7 @@ cat > "$bundle/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force --options runtime --sign - "$bundle"
 codesign --verify --strict "$bundle"
+if [[ "$mode" == --package ]]; then exit 0; fi
 if [[ "$mode" == --install ]]; then
   [[ ! -e "$destination" && ! -L "$destination" ]]
   mv -n "$bundle" "$destination"

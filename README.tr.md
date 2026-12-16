@@ -26,6 +26,8 @@ Betik uygulamayı derler, yerel olarak imzalar ve `~/Applications/Glint.app` kon
 
 ## İlk kullanım
 
+Yeni bir Mac’te tüm servis izinleri ve görev bağlantıları kapalı başlar. Ayarlar mevcut macOS hesabına aittir. Aynı hesaba yeniden kurulumda eski ayarlar korunabilir.
+
 1. Çentiğe sağ tıkla ve **Glint Ayarları**’nı aç. Birden çok monitör kullanıyorsan aynı menüden ekran seçebilirsin.
 2. **Servisler** sekmesinde yalnızca takip etmek istediğin servisleri aç. İzin açıklamalarını incele. Yeni kurduğun bir uygulama görünmüyorsa **Yeniden tara**’yı kullan.
 3. Çentiğe tıkla ve servis logosunu seç. Çubuklar kalan hakkı, yanlarındaki tarihler varsa yenilenme zamanını gösterir. Escape ile paneli kapat.
