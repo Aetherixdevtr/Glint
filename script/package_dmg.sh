@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-}
 case "$mode" in
-  --preview) ;;
+  --preview|--community) ;;
   --release)
     : "${GLINT_SIGN_IDENTITY:?Set the SHA-1 of a Developer ID Application identity}"
     : "${GLINT_NOTARY_PROFILE:?Set the name of the notarytool Keychain profile}"
@@ -13,7 +13,7 @@ case "$mode" in
       grep -Ei "^[[:space:]]*[0-9]+\) $GLINT_SIGN_IDENTITY \"Developer ID Application:" >/dev/null ||
       { echo "Developer ID Application identity unavailable." >&2; exit 1; }
     ;;
-  *) echo "Usage: $0 --preview | --release" >&2; exit 2 ;;
+  *) echo "Usage: $0 --preview | --community | --release" >&2; exit 2 ;;
 esac
 
 mkdir -p .build dist
@@ -52,15 +52,27 @@ notarize() {
 }
 
 base="Glint-$version"
+if [[ "$mode" == --community ]]; then
+  base="$base-community"
+  codesign --verify --strict --all-architectures "$app"
+  for arch in arm64 x86_64; do
+    details=$(codesign --display --arch "$arch" --verbose=4 "$app" 2>&1)
+    grep -q '^Signature=adhoc' <<< "$details"
+    grep -Eq '[(,]runtime[),]' <<< "$details"
+  done
+elif [[ "$mode" == --preview ]]; then
+  base="$base-local-preview"
+fi
+if [[ "$mode" != --preview && ( -e "dist/$base.dmg" || -e "dist/$base.dmg.sha256" ) ]]; then
+  echo "Release already exists." >&2
+  exit 1
+fi
 if [[ "$mode" == --release ]]; then
-  [[ ! -e "dist/$base.dmg" ]] || { echo "Release already exists." >&2; exit 1; }
   codesign --force --options runtime --timestamp --sign "$GLINT_SIGN_IDENTITY" "$app"
   codesign --verify --strict "$app"
   ditto -c -k --keepParent "$app" "$work/Glint.zip"
   notarize "$work/Glint.zip" "$app"
   bash script/check_release.sh "$app"
-else
-  base="$base-local-preview"
 fi
 
 ln -s /Applications "$stage/Applications"
@@ -91,6 +103,8 @@ cask "glint" do
 end
 CASK
   mv "$work/glint.rb" dist/glint.rb
+elif [[ "$mode" == --community ]]; then
+  echo "Community build with ad hoc signing. No Developer ID or Apple notarization."
 else
   echo "Local ad hoc preview only. Do not distribute."
 fi

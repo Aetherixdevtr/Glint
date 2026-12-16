@@ -6,9 +6,31 @@
 
 Glint, Mac ekranının üst kenarında yapay zekâ servislerinin **kalan kullanım hakkını, yenilenme saatlerini ve arka plandaki görevleri** gösterir. Fiziksel çentiği olmayan Mac’lerde ve harici ekranlarda da çalışır.
 
-> **Önizleme sürümü** · Uygulama Türkçedir. Şu an kendi Mac’inde kaynak koddan derleyerek kurabilirsin. Hazır uygulama paketi, Homebrew kurulumu ve Windows sürümü henüz yok. Görsellerde örnek veriler kullanıldı.
+**[Mac için Glint 0.1.0 indir](https://github.com/CetinHasan/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/CetinHasan/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Sürüm notları](https://github.com/CetinHasan/Glint/releases/tag/v0.1.0)
+
+macOS 14 ve üzeri · Apple Silicon ve Intel · Türkçe arayüz · Görsellerde örnek veriler kullanıldı.
 
 ## Kurulum
+
+1. Yukarıdaki DMG dosyasını indir. Xcode, Apple Developer üyeliği veya Homebrew gerekmez.
+2. DMG’yi aç, **Glint** simgesini **Uygulamalar** klasörüne sürükle ve disk imajını çıkar.
+3. Glint’i **Uygulamalar** klasöründen aç. Çentik ekranın üst ortasında görünür. Dock’ta simge bulunmaz.
+
+> **İlk açılış** · Bu sürüm yerel olarak imzalandı. Developer ID imzası ve Apple noter onayı yok. macOS yalnızca geliştiriciyi doğrulayamadığı için açılışı engellerse ve kaynağa güveniyorsan Apple’ın [Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç](https://support.apple.com/tr-tr/102445) adımlarını izleyebilirsin. Zararlı yazılım veya hasarlı dosya uyarısı alırsan uygulamayı açma.
+
+<details>
+<summary>İndirdiğin dosyayı doğrulama</summary>
+
+DMG ve SHA-256 dosyalarını İndirilenler klasörüne kaydet. Terminal’de aşağıdaki komutları çalıştır. Dosya yayımlanan sağlama toplamıyla eşleştiğinde <code>OK</code> görürsün.
+
+```sh
+cd ~/Downloads
+shasum -a 256 -c Glint-0.1.0-community.dmg.sha256
+```
+
+</details>
+
+### Kaynak koddan kurulum
 
 Uygulama macOS 14 ve üzerini hedefler. Derleme için **Xcode 26 veya daha yeni bir sürümü çalıştırabilen bir Mac** gerekir. Tam Xcode kurulumunu etkin geliştirici dizini olarak seç ve ilk açılıştaki kurulumu tamamla. SwiftPM ilk derlemede [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7) paketini internetten indirir.
 
@@ -75,7 +97,7 @@ Yerel görev yardımcısına özel metin içeren veriler gelebilir. Glint’e ya
 ## Güncelleme ve kaldırma
 
 1. Uygulamayı taşımadan önce **Görevler → … → Bağlantıyı kaldır** ile görev komutlarını kaldır. Claude Code durum satırını bağladıysan **Servisler → Claude Code bağlantısı** üzerinden onu da kaldır.
-2. Ayarların sağ üstündeki güç düğmesiyle Glint’ten çık. `~/Applications/Glint.app` dosyasını Çöp Sepeti’ne taşı. Eski komutu kullanmaya devam eden ajan oturumlarını yeniden başlat.
-3. Güncellemek için proje klasöründe `git pull --ff-only` çalıştır veya güncel ZIP’i indirip aç. Kurulum komutunu tekrarla ve görev bağlantılarını yeniden kur.
+2. Ayarların sağ üstündeki güç düğmesiyle Glint’ten çık. Glint’i Çöp Sepeti’ne taşı. DMG kurulumunda `/Applications`, kaynak koddan kurulumda `~/Applications` klasörüne bak. Eski komutu kullanmaya devam eden ajan oturumlarını yeniden başlat.
+3. DMG ile kurduysan yeni sürümü indirip kurulum adımlarını tekrarla. Kaynak koddan kurduysan proje klasöründe `git pull --ff-only` çalıştır veya güncel ZIP’i indirip aç. Kurulum komutunu tekrarla ve görev bağlantılarını yeniden kur.
 
 [MIT lisansı](LICENSE) · [Bağlantı sorunlarını giderme](docs/integrations.md#diagnostics)

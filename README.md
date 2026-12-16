@@ -15,9 +15,31 @@ Glint puts **remaining AI usage, reset times and agent activity** at the top of 
 
 If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
 
-> **Source preview** · Build Glint on your Mac using Xcode. The interface is in Turkish. There is no prebuilt app, Homebrew cask or Windows version yet. The images use sample data.
+**[Download Glint 0.1.0 for Mac](https://github.com/CetinHasan/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/CetinHasan/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Release notes](https://github.com/CetinHasan/Glint/releases/tag/v0.1.0)
+
+macOS 14+ · Apple Silicon and Intel · Turkish interface · Screenshots use sample data.
 
 ## Installation
+
+1. Download the DMG above. No Xcode, Apple Developer membership or Homebrew installation is needed.
+2. Open the DMG, drag **Glint** into **Applications**, then eject the disk image.
+3. Open Glint from **Applications**. Look for the notch at the top center of the screen. Glint runs without a Dock icon.
+
+> **First launch** · This community build is ad hoc signed. It has no Developer ID signature or Apple notarization. macOS may block it. If the warning concerns an unidentified developer and you trust the download, Apple documents the per-app option under [System Settings → Privacy & Security → Open Anyway](https://support.apple.com/en-us/102445). Stop if macOS reports malware or damage.
+
+<details>
+<summary>Optional download check</summary>
+
+Save both files to Downloads and run the following in Terminal. The result should say <code>OK</code>. This checks the file against the published checksum.
+
+```sh
+cd ~/Downloads
+shasum -a 256 -c Glint-0.1.0-community.dmg.sha256
+```
+
+</details>
+
+### Build from source
 
 The app targets macOS 14 or later. Building requires a Mac that can run **Xcode 26 or newer**, with full Xcode selected as the active developer directory. Open Xcode once to complete setup. The first build needs internet access to fetch [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7).
 
@@ -88,8 +110,8 @@ Task tracking is optional. A local helper can receive private text in agent even
 ## Updating or removing Glint
 
 1. Before moving the app, disconnect task commands under **Görevler → … → Bağlantıyı kaldır**. If you connected the Claude Code status line, remove it under **Servisler → Claude Code bağlantısı** too.
-2. Quit with the power button in settings. Move `~/Applications/Glint.app` to the Trash. Restart any agent sessions that still reference the old path.
-3. To update, run `git pull --ff-only` inside your clone or extract a new ZIP. Repeat the install command and reconnect your agents.
+2. Quit with the power button in settings. Move the installed Glint app to the Trash. The DMG uses `/Applications` and the source installer uses `~/Applications`. Restart any agent sessions that still reference the old path.
+3. To update the DMG installation, download the new DMG and repeat the installation steps. For a source build, run `git pull --ff-only` inside your clone or extract a new ZIP. Repeat the install command and reconnect your agents.
 
 ## Development
 
