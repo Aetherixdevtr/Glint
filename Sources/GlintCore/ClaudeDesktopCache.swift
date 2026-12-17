@@ -20,11 +20,17 @@ public enum ClaudeDesktopCache {
 
     private static let maxBytes = 256 * 1024
     private static let endpoint = "https://claude.ai/api/organizations/"
-    private static let suffix = Data("/usage".utf8)
+    private static let suffix = "/usage"
 
-    public static var directory: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Claude/Cache/Cache_Data")
+    public static var directory: URL { directory(in: FileManager.default.homeDirectoryForCurrentUser) }
+
+    // Newer Claude Desktop builds keep the HTTP cache in Cache.noindex. Older ones use Cache.
+    static func directory(in home: URL) -> URL {
+        let support = home.appendingPathComponent("Library/Application Support/Claude")
+        let current = support.appendingPathComponent("Cache.noindex/Cache_Data")
+        var info = stat()
+        if lstat(current.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR { return current }
+        return support.appendingPathComponent("Cache/Cache_Data")
     }
 
     public static func read(cancelled: () -> Bool) -> Snapshot? {
@@ -164,7 +170,7 @@ public enum ClaudeDesktopCache {
     }
 
     // Chromium Simple Cache layout: 24-byte header, key, body, EOF, HTTP metadata,
-    // optional key digest, EOF. Read the body only after matching the exact usage URL.
+    // optional key digest, EOF. Read the body only after matching the exact usage path.
     private static func entry(_ dir: Int32, _ directory: URL, _ name: String, _ now: Date,
                               matched: (URL) -> Void) -> Snapshot? {
         let fd = openat(dir, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
@@ -183,12 +189,11 @@ public enum ClaudeDesktopCache {
             bytes(offset, 4)?.withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(as: UInt32.self))) }
         }
         let magic = Data([0xd8, 0x41, 0x0d, 0x97, 0x45, 0x6f, 0xfa, 0xf4])
-        let urlLength = endpoint.utf8.count + 36 + suffix.count
+        let urlLength = endpoint.utf8.count + 36 + suffix.utf8.count
         guard bytes(0, 8) == Data([0x30, 0x5c, 0x72, 0xa7, 0x1b, 0x6d, 0xfb, 0xfc]),
               let length = word(12), (urlLength...2048).contains(length) else { return nil }
         let start = 24 + length
-        guard bytes(start - suffix.count, suffix.count) == suffix,
-              let key = bytes(24, length), let account = usageAccount(key) else { return nil }
+        guard let key = bytes(24, length), let account = usageAccount(key) else { return nil }
         let file = directory.appendingPathComponent(name)
         matched(file)
         func snapshot(_ reading: Reading?) -> Snapshot? {
@@ -220,9 +225,10 @@ public enum ClaudeDesktopCache {
               let index = text.range(of: endpoint, options: .backwards)?.lowerBound else { return nil }
         let prefix = text[..<index]
         guard prefix.isEmpty || prefix == "1/0/" || prefix == "0/0/" || prefix.last == " " else { return nil }
-        let value = text[index...].dropFirst(endpoint.count)
-        guard value.hasSuffix("/usage"), value.utf8.count == 42,
-              let id = UUID(uuidString: String(value.dropLast(6))) else { return nil }
+        // Newer Claude Desktop builds add query parameters. The path itself must still match.
+        let value = text[index...].dropFirst(endpoint.count).prefix { $0 != "?" }
+        guard value.hasSuffix(suffix), value.utf8.count == 36 + suffix.utf8.count,
+              let id = UUID(uuidString: String(value.dropLast(suffix.count))) else { return nil }
         return id.hashValue
     }
 
