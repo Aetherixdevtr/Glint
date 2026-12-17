@@ -56,18 +56,36 @@ public final class UpdateController {
     private let defaults: UserDefaults
     private var schedule: Task<Void, Never>?
     private let installation: Installation?
+    private let latest: @MainActor () async throws -> ReleaseVersion
+    private let upgrade: (@MainActor (ReleaseVersion) async throws -> Void)?
     public var channel: String { installation?.title ?? "Yönetilmeyen kurulum" }
-    public var canInstall: Bool { offered != nil && installation?.supportsUpgrade == true && !installed && !busy }
+    public var canCheck: Bool { ReleaseVersion(version) != nil }
+    public var canInstall: Bool { offered != nil && upgrade != nil && !installed && !busy }
     public var notes: URL? {
         guard let offered else { return nil }
         return URL(string: "https://github.com/Aetherixdevtr/Glint/releases/tag/v\(offered)")
     }
 
-    public init() {
+    public convenience init() {
         let bundle = Bundle.main
-        version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Geliştirme"
-        installation = Installation.detect(bundle)
-        defaults = .standard
+        let installation = Installation.detect(bundle)
+        var upgrade: (@MainActor (ReleaseVersion) async throws -> Void)?
+        if let installation, installation.supportsUpgrade {
+            upgrade = { try await installation.upgrade(to: $0) }
+        }
+        self.init(version: bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Geliştirme",
+                  installation: installation, defaults: .standard,
+                  latest: { try await GitHubRelease.latest() }, upgrade: upgrade)
+    }
+
+    init(version: String, installation: Installation?, defaults: UserDefaults,
+         latest: @escaping @MainActor () async throws -> ReleaseVersion,
+         upgrade: (@MainActor (ReleaseVersion) async throws -> Void)?) {
+        self.version = version
+        self.installation = installation
+        self.defaults = defaults
+        self.latest = latest
+        self.upgrade = upgrade
         scheduleCheck()
     }
 
@@ -81,7 +99,7 @@ public final class UpdateController {
 
     private func scheduleCheck() {
         schedule?.cancel()
-        guard automaticChecks, !installed else { return }
+        guard canCheck, automaticChecks, !installed else { return }
         let last = defaults.object(forKey: "lastGlintUpdateCheck") as? Date ?? .distantPast
         let delay = min(86400, max(0, last.timeIntervalSinceNow + 86400))
         schedule = Task { [weak self] in
@@ -99,10 +117,10 @@ public final class UpdateController {
         changed?()
         Task {
             do {
-                let newest = try await GitHubRelease.latest()
+                let newest = try await latest()
                 offered = newest > current ? newest : nil
                 if offered != nil {
-                    status = "Glint \(newest) hazır." + (installation?.supportsUpgrade != true ? " Bu kurulumu elle güncelle." : "")
+                    status = "Glint \(newest) hazır." + (upgrade == nil ? " Bu kurulumu elle güncelle." : "")
                 } else {
                     status = "Daha yeni bir kararlı sürüm yok."
                 }
@@ -116,14 +134,14 @@ public final class UpdateController {
     }
 
     public func install() {
-        guard canInstall, let installation, let offered else { return }
+        guard canInstall, let upgrade, let offered else { return }
         busy = true
         schedule?.cancel()
         status = "Güncelleniyor. Bu işlem birkaç dakika sürebilir."
         changed?()
         Task {
             do {
-                try await installation.upgrade(to: offered)
+                try await upgrade(offered)
                 installed = true
                 status = "Güncelleme kuruldu. Glint’ten çıkıp uygulamayı yeniden aç."
             } catch {

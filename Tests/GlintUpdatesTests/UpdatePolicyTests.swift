@@ -60,3 +60,112 @@ import Testing
         .write(to: app.appendingPathComponent("Contents/Info.plist"))
     #expect(throws: UpdateFailure.self) { try Installation.validate(app, version: version, channel: "source") }
 }
+
+@Test func assetURLAllowsOnlyTrustedHTTPSHosts() throws {
+    let allowed = [
+        "https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip",
+        "https://release-assets.githubusercontent.com/github-production-release-asset/123?sig=abc",
+        "https://objects.githubusercontent.com/github-production-release-asset-2e65be/456"
+    ]
+    for raw in allowed {
+        let url = try #require(URL(string: raw))
+        #expect(Installation.isAssetURL(url))
+    }
+
+    #expect(!Installation.isAssetURL(nil))
+    let rejected = [
+        "http://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip",
+        "file:///Applications/Glint.app",
+        "ftp://github.com/Glint.zip",
+        "https://user@github.com/Glint.zip",
+        "https://user:pass@github.com/Glint.zip",
+        "https://github.com:443/Glint.zip",
+        "https://objects.githubusercontent.com:8443/asset",
+        "https://raw.githubusercontent.com/Aetherixdevtr/Glint/main/Glint.zip",
+        "https://api.github.com/repos/Aetherixdevtr/Glint/releases/latest",
+        "https://sub.github.com/Glint.zip",
+        "https://evil-github.com/Glint.zip",
+        "https://github.com.evil.example/Glint.zip",
+        "https://example.com/Glint.zip",
+        "https:///Glint.zip"
+    ]
+    for raw in rejected {
+        let url = try #require(URL(string: raw))
+        #expect(!Installation.isAssetURL(url))
+    }
+}
+
+@Test func binaryInstallLocationAllowsOnlyApplicationsFolders() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    let home = root.appendingPathComponent("home")
+    let userApp = home.appendingPathComponent("Applications/Glint.app")
+    try fm.createDirectory(at: userApp, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+
+    let systemApp = URL(fileURLWithPath: "/Applications/Glint.app")
+    #expect(Installation.detect(channel: "binary", app: systemApp, home: home) == .binary(systemApp))
+    #expect(Installation.detect(channel: "binary", app: userApp, home: home) == .binary(userApp))
+
+    let disallowedApps = [
+        home.appendingPathComponent("Downloads/Glint.app"),
+        home.appendingPathComponent("Desktop/Glint.app"),
+        home.appendingPathComponent("Applications/Other.app"),
+        home.appendingPathComponent("Applications/Sub/Glint.app"),
+        URL(fileURLWithPath: "/Applications/Other.app"),
+        URL(fileURLWithPath: "/Applications/Sub/Glint.app"),
+        URL(fileURLWithPath: "/tmp/Glint.app"),
+        home
+    ]
+    for app in disallowedApps {
+        #expect(Installation.detect(channel: "binary", app: app, home: home) == nil)
+    }
+
+    #expect(Installation.detect(channel: "source", app: systemApp, home: home) == nil)
+    #expect(Installation.detect(channel: "homebrew", app: systemApp, home: home) == nil)
+}
+
+@Test func binaryDetectionAndSwapRejectSymlinks() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    let home = root.appendingPathComponent("home")
+    let apps = home.appendingPathComponent("Applications")
+    let realApp = apps.appendingPathComponent("Glint.app")
+    try fm.createDirectory(at: realApp, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+
+    #expect(Installation.detect(channel: "binary", app: realApp, home: home) == .binary(realApp))
+
+    // A symlink outside ~/Applications pointing to ~/Applications/Glint.app must be rejected.
+    let alias = root.appendingPathComponent("Alias.app")
+    try fm.createSymbolicLink(at: alias, withDestinationURL: realApp)
+    #expect(Installation.detect(channel: "binary", app: alias, home: home) == nil)
+
+    // A symlink at ~/Applications/Glint.app pointing elsewhere must be rejected.
+    let externalApp = root.appendingPathComponent("External.app")
+    try fm.createDirectory(at: externalApp, withIntermediateDirectories: true)
+    try fm.removeItem(at: realApp)
+    try fm.createSymbolicLink(at: realApp, withDestinationURL: externalApp)
+    #expect(Installation.detect(channel: "binary", app: realApp, home: home) == nil)
+
+    // A symlinked parent Applications directory must also be rejected.
+    let realApps = root.appendingPathComponent("RealApps")
+    try fm.createDirectory(at: realApps.appendingPathComponent("Glint.app"), withIntermediateDirectories: true)
+    let linkedHome = root.appendingPathComponent("linked-home")
+    try fm.createDirectory(at: linkedHome, withIntermediateDirectories: true)
+    let linkedApps = linkedHome.appendingPathComponent("Applications")
+    try fm.createSymbolicLink(at: linkedApps, withDestinationURL: realApps)
+    let appViaLinkedParent = linkedApps.appendingPathComponent("Glint.app")
+    #expect(Installation.detect(channel: "binary", app: appViaLinkedParent, home: linkedHome) == nil)
+
+    // Atomic swap must also reject a symlink destination without altering target or candidate.
+    let realTarget = root.appendingPathComponent("real-target")
+    let linkedDestination = root.appendingPathComponent("linked-destination")
+    let candidate = root.appendingPathComponent("candidate")
+    try Data([1]).write(to: realTarget)
+    try Data([2]).write(to: candidate)
+    try fm.createSymbolicLink(at: linkedDestination, withDestinationURL: realTarget)
+    #expect(throws: UpdateFailure.self) { try Installation.swap(candidate, linkedDestination) }
+    #expect(try Data(contentsOf: realTarget) == Data([1]))
+    #expect(try Data(contentsOf: candidate) == Data([2]))
+}

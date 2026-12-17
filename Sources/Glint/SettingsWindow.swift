@@ -206,18 +206,24 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
 
     private func updatesPage(_ page: Canvas) {
         page.text("Glint " + updates.version + " · " + updates.channel, 0, 34, 13, .regular, muted)
+        let canCheck = updates.canCheck
         let check = headerAction(page, "Güncellemeleri denetle", "arrow.clockwise", #selector(checkUpdates))
-        check.isEnabled = !updates.busy && !updates.installed
+        check.isEnabled = canCheck && !updates.busy && !updates.installed
         page.rule(65)
         page.text("Her gün otomatik denetle", 0, 84, 13, .semibold)
         page.text("GitHub’a bağlanır. Kurulum yalnızca sen onayladığında başlar.", 0, 107, 12, .regular, muted)
         addSwitch(page, y: 86, on: updates.automaticChecks, action: #selector(changeUpdateChecks(_:)),
-                  name: "Her gün otomatik denetle")
+                  name: "Her gün otomatik denetle", enabled: canCheck)
         page.rule(143)
-        let status = page.text(updates.status, 0, 166, 13, .medium)
+        let statusText = canCheck ? updates.status : "Bu geliştirme sürümü için güncelleme denetimi kapalı."
+        let status = NSTextField(wrappingLabelWithString: statusText)
+        status.font = .systemFont(ofSize: 13, weight: .medium)
+        status.textColor = .white
+        status.isSelectable = false
         status.maximumNumberOfLines = 3
         status.lineBreakMode = .byWordWrapping
-        status.frame.size = CGSize(width: 536, height: 62)
+        status.frame = CGRect(x: 0, y: 166, width: 536, height: 62)
+        page.addSubview(status)
         if updates.notes != nil && !updates.installed {
             let notes = button(page, "Sürüm notları", "arrow.up.right",
                                CGRect(x: 0, y: 233, width: 130, height: 30), #selector(showRelease))
@@ -240,7 +246,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     @objc private func confirmUpdate() {
         let alert = NSAlert()
         alert.messageText = "Glint güncellensin mi?"
-        alert.informativeText = updates.channel + " üzerinden indirme ve derleme birkaç dakika sürebilir. İşlem bitene kadar Glint’i açık tut."
+        alert.informativeText = updates.channel + " üzerinden yeni sürüm indirilip kurulacak. Bu işlem birkaç dakika sürebilir. İşlem bitene kadar Glint’i açık tut."
         alert.addButton(withTitle: "Şimdi güncelle")
         alert.addButton(withTitle: "Daha sonra")
         alert.beginSheetModal(for: self) { [weak self] result in

@@ -8,7 +8,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset SSH_AUTH_SOCK
 ssh-keygen -q -t ed25519 -N '' -C fixture -f "$root/key"
 mkdir "$root/origin" "$root/stage"
-cp -R Assets Sources Tests script Formula Package.swift Package.resolved LICENSE "$root/origin/"
+cp -R Assets Sources Tests script Package.swift Package.resolved LICENSE "$root/origin/"
 cp "$root/key.pub" "$root/origin/Assets/ReleaseKey.pub"
 (
   cd "$root/origin"
@@ -27,11 +27,8 @@ let signer = ReleaseSigner(publicKey)!
 let repo = root.appendingPathComponent("checkout")
 let stage = root.appendingPathComponent("stage")
 let version = ReleaseVersion("0.2.0")!
-let commit = try Installation.checkout(version, signer: signer, repo: repo,
+_ = try Installation.checkout(version, signer: signer, repo: repo,
                                        remote: root.appendingPathComponent("origin").absoluteString)
-let formula = try Installation.output("/bin/bash", ["script/render_formula.sh", version.description, commit],
-                                      in: repo, failure: .trust)
-precondition(String(decoding: formula, as: UTF8.self).contains("revision: \"\(commit)\""))
 try Installation.run("/bin/bash", ["script/build_and_run.sh", "--stage", stage.path], in: repo, failure: .build)
 let app = stage.appendingPathComponent("Glint.app")
 try Installation.validate(app, version: version, channel: "source")
@@ -40,7 +37,7 @@ let old = root.appendingPathComponent("Glint.app")
 try FileManager.default.createDirectory(at: old, withIntermediateDirectories: false)
 try Installation.swap(app, old)
 try Installation.validate(old, version: version, channel: "source")
-print("Signed local source, pinned formula, staged build and atomic swap OK")
+print("Signed local source, staged build and atomic swap OK")
 SWIFT
 swiftc -swift-version 6 Sources/GlintUpdates/*.swift "$root/main.swift" -o "$root/check"
 "$root/check" "$root"

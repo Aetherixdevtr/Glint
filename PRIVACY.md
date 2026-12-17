@@ -46,4 +46,6 @@ Durum satırı bağlantısını Servisler → Claude Code bağlantısı → Bağ
 
 ## v0.2 güncelleme denetimi
 
-Ayarlar → Güncellemeler bölümünden elle veya isteğe bağlı günlük denetim başlatılabilir. Glint, GitHub’ın herkese açık sürüm API’sine bağlanır. GitHub bağlantının IP adresini ve standart istek bilgilerini görebilir. Glint kota verisi, ajan olayları veya kullanıcı dosyaları göndermez. Son denetim zamanı ve otomatik denetim tercihi bu Mac’te saklanır. Kurulum kullanıcı onayı gerektirir. Homebrew, Git ve SwiftPM indirme sırasında kendi kaynaklarına bağlanabilir.
+Ayarlar → Güncellemeler bölümünden elle veya isteğe bağlı günlük denetim başlatılabilir. Glint, GitHub’ın herkese açık sürüm API’sine bağlanır. GitHub bağlantının IP adresini ve standart istek bilgilerini görebilir. Glint kota verisi, ajan olayları veya kullanıcı dosyaları göndermez. Son denetim zamanı ve otomatik denetim tercihi bu Mac’te saklanır.
+
+Güncelleme kurulumu kullanıcı onayı gerektirir. ZIP veya Homebrew Cask kurulumunda Glint, GitHub’dan yeni ZIP arşivini ve `.zip.sig` imzasını geçici dizine indirir. Arşivi açmadan önce imzayı kurulu uygulamadaki açık anahtarla doğrular. Kaynak kurulumunda Glint, geçici bir Git kopyasında imzalı sürüm etiketini doğrulayıp yerel derleme yapar. SwiftPM derleme bağımlılıklarını kendi kaynaklarından indirebilir. Glint’in güncelleme işlevi ajan ayar dosyalarını düzenlemez. İlk Cask kurulumu sırasında Homebrew kendi indirme isteklerini yapabilir. [Paketleme ve imza ayrıntıları](docs/packaging.md).

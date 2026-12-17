@@ -42,3 +42,17 @@ struct ReleaseSigner: Sendable, Equatable {
         return commit
     }
 }
+
+extension ReleaseSigner {
+    func verifyArchive(_ archive: URL, signature: URL) throws {
+        let folder = archive.deletingLastPathComponent()
+        let allowed = folder.appendingPathComponent(UUID().uuidString)
+        try Data("glint namespaces=\"glint-archive\" \(key)\n".utf8).write(to: allowed, options: .withoutOverwriting)
+        defer { try? FileManager.default.removeItem(at: allowed) }
+        let input = try FileHandle(forReadingFrom: archive)
+        defer { try? input.close() }
+        try Installation.run("/usr/bin/ssh-keygen", [
+            "-Y", "verify", "-f", allowed.path, "-I", "glint", "-n", "glint-archive", "-s", signature.path
+        ], in: folder, failure: .trust, stdin: input)
+    }
+}

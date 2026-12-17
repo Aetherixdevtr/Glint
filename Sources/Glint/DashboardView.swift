@@ -325,11 +325,13 @@ final class DashboardView: NSView {
         }
         NSColor.white.withAlphaComponent(0.14).setFill()
         CGRect(x: x, y: metrics.footer, width: metrics.lineWidth, height: 1).fill()
+        let permitted = ServicePrivacy.permits(selected)
+        let reading = permitted ? services.readings[selected] : nil
         var status = "Bekleniyor"
-        if let reading = services.readings[selected] {
+        if !permitted { status = "Kota izni kapalı" }
+        else if let reading {
             status = (services.failed.contains(selected) ? "Son alınan " : "Güncellendi ") + reading.time.formatted(date: .omitted, time: .shortened)
-        } else if !ServicePrivacy.permits(selected) { status = "Kota izni kapalı" }
-        else if selected == .claude {
+        } else if selected == .claude {
             switch services.claudeSource {
             case .automatic: status = "Otomatik · Veri yok"
             case .desktop: status = "Desktop · Veri yok"
@@ -337,11 +339,11 @@ final class DashboardView: NSView {
             }
         }
         else if services.failed.contains(selected) { status = "Veri yok" }
-        if selected == .claude, let reading = services.readings[selected] {
+        if selected == .claude, let reading {
             let source = services.claudeReadingSource == .desktop ? "Desktop" : "CLI"
             status = lastRows.isEmpty ? "Güncel veri yok" : source + " · " + reading.time.formatted(date: .omitted, time: .shortened)
         }
-        if selected == .antigravity || selected == .grok, let reading = services.readings[selected], !lastRows.isEmpty {
+        if selected == .antigravity || selected == .grok, let reading, !lastRows.isEmpty {
             let desktop = selected == .grok ? services.grokDesktopAccount != nil : services.antigravityReadingSource == .desktop
             let source = desktop ? "Desktop" : "CLI"
             let stale = services.failed.contains(selected) || reading.current(at: now).isEmpty
@@ -350,8 +352,8 @@ final class DashboardView: NSView {
                 : reading.time.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(Locale(identifier: "tr_TR")))
             status = (stale ? "Son " : "") + source + " · " + time
         }
-        if selected == .grok && lastRows.isEmpty && ServicePrivacy.permits(selected) { status = "Güncel veri yok" }
-        if services.busy.contains(selected) { status = "Yenileniyor…" }
+        if selected == .grok && lastRows.isEmpty && permitted { status = "Güncel veri yok" }
+        if permitted && services.busy.contains(selected) { status = "Yenileniyor…" }
         label(status, x: x, y: metrics.footer + 16, size: 12, color: muted, maxWidth: max(0, reload.frame.minX - x - 6))
         let rowLabels = lastRows.map { quota in
             if let reset = quota.reset, let countdown = QuotaCountdown.text(from: now, to: reset) {

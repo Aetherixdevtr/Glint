@@ -2,24 +2,23 @@ import Darwin
 import Foundation
 
 enum UpdateFailure: LocalizedError {
-    case location, fetch, trust, build, invalid, replace, brew
+    case location, fetch, trust, build, invalid, replace
 
     var errorDescription: String? {
         switch self {
         case .location: "Kurulum konumu değişti. Glint’i yeniden aç."
-        case .fetch: "Sürüm indirilemedi. Ağ bağlantını ve Git kurulumunu kontrol et."
-        case .trust: "Sürüm doğrulanamadı. Yeni kaynak kodu çalıştırılmadı."
+        case .fetch: "Sürüm indirilemedi. Ağ bağlantını kontrol et."
+        case .trust: "Sürüm doğrulanamadı. Kurulum durduruldu."
         case .build: "Derleme başarısız. Xcode kurulumunu ve boş alanı kontrol et."
-        case .invalid: "Derlenen uygulamanın kimliği, sürümü veya yerel imzası geçersiz."
+        case .invalid: "Uygulamanın kimliği, sürümü veya yerel imzası geçersiz."
         case .replace: "Uygulama değiştirilemedi. Klasör izinlerini kontrol et."
-        case .brew: "Homebrew güncellemesi doğrulanamadı. Terminal’de brew upgrade aetherixdevtr/tap/glint komutunu kontrol et."
         }
     }
 }
 
 enum Installation: Sendable, Equatable {
     case source(URL)
-    case brew(URL)
+    case binary(URL)
 
     var supportsUpgrade: Bool {
         ReleaseSigner.installed(in: Bundle.main.bundleURL) != nil
@@ -28,7 +27,7 @@ enum Installation: Sendable, Equatable {
     var title: String {
         switch self {
         case .source: "Kaynak kod"
-        case .brew: "Homebrew"
+        case .binary: "Homebrew / ZIP"
         }
     }
 
@@ -40,16 +39,13 @@ enum Installation: Sendable, Equatable {
 
     static func detect(channel: String, app: URL, home: URL) -> Self? {
         let actual = app.resolvingSymlinksInPath()
+        guard actual.path == app.path else { return nil }
         if channel == "source", actual.path == home.appendingPathComponent("Applications/Glint.app").path {
-            return .source(actual)
+            return .source(app)
         }
-        if channel == "homebrew" {
-            for path in ["/opt/homebrew", "/usr/local"] {
-                let prefix = URL(fileURLWithPath: path)
-                let stable = prefix.appendingPathComponent("opt/glint/Glint.app")
-                if actual.path.hasPrefix(path + "/Cellar/glint/"),
-                   stable.resolvingSymlinksInPath().path == actual.path { return .brew(prefix) }
-            }
+        if channel == "binary",
+           actual.path == "/Applications/Glint.app" || actual.path == home.appendingPathComponent("Applications/Glint.app").path {
+            return .binary(app)
         }
         return nil
     }
@@ -67,7 +63,7 @@ enum Installation: Sendable, Equatable {
     }
 
     static func run(_ tool: String, _ args: [String], in folder: URL, failure: UpdateFailure,
-                    stdout: FileHandle = .nullDevice) throws {
+                    stdin: FileHandle = .nullDevice, stdout: FileHandle = .nullDevice) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = args
@@ -78,9 +74,8 @@ enum Installation: Sendable, Equatable {
             "TMPDIR": FileManager.default.temporaryDirectory.path,
             "LANG": "en_US.UTF-8", "GIT_TERMINAL_PROMPT": "0",
             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
-            "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_INSTALL_CLEANUP": "1"
         ]
-        process.standardInput = FileHandle.nullDevice
+        process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { throw failure }
@@ -94,7 +89,12 @@ enum Installation: Sendable, Equatable {
             guard let signer = ReleaseSigner.installed(in: Bundle.main.bundleURL),
                   let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                   let current = ReleaseVersion(raw), current < version else { throw UpdateFailure.trust }
-            try installRelease(version, signer: signer)
+            switch self {
+            case .source(let app):
+                try Self.installSource(version, signer: signer, destination: app)
+            case .binary(let app):
+                try await Self.installBinary(version, signer: signer, destination: app)
+            }
         }.value
     }
 
@@ -108,7 +108,7 @@ enum Installation: Sendable, Equatable {
               info["CFBundleExecutable"] as? String == "Glint",
               info["GlintInstallChannel"] as? String == channel,
               info["CFBundleShortVersionString"] as? String == version.description else { throw UpdateFailure.invalid }
-        try run("/usr/bin/codesign", ["--verify", "--strict", "--deep", app.path],
+        try run("/usr/bin/codesign", ["--verify", "--strict", "--deep", "--all-architectures", app.path],
                 in: app.deletingLastPathComponent(), failure: .invalid)
     }
 

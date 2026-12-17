@@ -3,11 +3,11 @@ set -euo pipefail
 project_dir="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 mode="${1:-run}"
 usage() {
-  echo "Usage: $0 [--verify|--install|--stage <empty-directory>|--debug|--logs|--telemetry]" >&2
+  echo "Usage: $0 [--verify|--install|--stage <empty-directory>|--zip-stage <empty-directory>|--debug|--logs|--telemetry]" >&2
   exit 2
 }
 case "$mode" in
-  --stage|--package) [[ "$#" -eq 2 ]] || usage ;;
+  --stage|--zip-stage|--package) [[ "$#" -eq 2 ]] || usage ;;
   run|--verify|--install|--debug|--logs|--telemetry) [[ "$#" -le 1 ]] || usage ;;
   *) usage ;;
 esac
@@ -16,9 +16,12 @@ if [[ "$mode" == --install ]]; then exec "$project_dir/install.sh"; fi
 configuration="${CONFIGURATION:-debug}"
 bundle="$project_dir/dist/Glint.app"
 bundle_id="com.cetinhasan.Glint"
+version="0.2.0"
+build_number="3"
 channel_plist=""
+release_key=""
 case "$mode" in
-  --stage|--package)
+  --stage|--zip-stage|--package)
     configuration=release
     [[ -d "$2" && ! -L "$2" ]] || { echo 'Staging requires an existing directory.' >&2; exit 1; }
     stage="$(cd -- "$2" && pwd -P)"
@@ -31,11 +34,38 @@ case "$mode" in
     ;;
 esac
 if [[ "$mode" == --stage ]]; then
-  channel="${GLINT_STAGE_CHANNEL:-source}"
-  case "$channel" in
-    source|homebrew) channel_plist="<key>GlintInstallChannel</key><string>$channel</string>" ;;
-    *) echo 'Invalid Glint installation channel.' >&2; exit 2 ;;
-  esac
+  [[ "${GLINT_STAGE_CHANNEL:-source}" == source ]] || { echo 'Invalid Glint installation channel.' >&2; exit 2; }
+  channel_plist='<key>GlintInstallChannel</key><string>source</string>'
+fi
+
+# Strip comments and reject extra lines or private key files.
+read_release_key() {
+  awk 'NR == 1 && $1 == "ssh-ed25519" && $2 ~ /^[A-Za-z0-9+\/]+$/ && length($2) == 68 {print $1, $2; ok=1}
+       END {if (!ok || NR != 1) exit 1}' "$1"
+}
+
+if [[ "$mode" == --zip-stage ]]; then
+  channel_plist='<key>GlintInstallChannel</key><string>binary</string>'
+  key_file="$project_dir/Assets/ReleaseKey.pub"
+  if [[ -n "${GLINT_TEST_PUBLIC_KEY+set}" ]]; then
+    key_file="$GLINT_TEST_PUBLIC_KEY"
+    [[ -f "$key_file" ]] || { echo 'Missing test public key file.' >&2; exit 2; }
+  fi
+  if [[ -n "${GLINT_TEST_VERSION+set}${GLINT_TEST_BUILD+set}" ]]; then
+    if [[ -z "${GLINT_TEST_PUBLIC_KEY:-}" || "${GLINT_TEST_VERSION:-}" != 0.2.1 || "${GLINT_TEST_BUILD:-}" != 4 ]]; then
+      echo 'Version overrides require a test public key and the 0.2.1 build 4 test pair.' >&2
+      exit 2
+    fi
+    version="$GLINT_TEST_VERSION"
+    build_number="$GLINT_TEST_BUILD"
+  fi
+  if [[ -f "$key_file" ]]; then
+    if ! release_key="$(read_release_key "$key_file")" ||
+       ! printf '%s\n' "$release_key" | /usr/bin/ssh-keygen -lf /dev/stdin >/dev/null; then
+      echo 'Expected a single OpenSSH Ed25519 public key.' >&2
+      exit 2
+    fi
+  fi
 fi
 
 cd "$project_dir"
@@ -53,6 +83,7 @@ case "$mode" in
     esac
     build_args+=(--arch "$architecture" --force-resolved-versions)
     ;;
+  --zip-stage) build_args+=(--arch arm64 --arch x86_64 --force-resolved-versions) ;;
   --package) build_args+=(--arch arm64 --arch x86_64) ;;
   *)
     # Limit relaunches to this checkout's executable.
@@ -62,7 +93,7 @@ case "$mode" in
     ;;
 esac
 swift build "${build_args[@]}" --product Glint
-if [[ "$mode" == --stage || "$mode" == --package ]]; then
+if [[ "$mode" == --stage || "$mode" == --zip-stage || "$mode" == --package ]]; then
   mkdir "$bundle"
   remove_partial_bundle() {
     if [[ "$?" -ne 0 ]]; then rm -rf -- "$bundle"; fi
@@ -91,9 +122,9 @@ if [[ ! -s "$icon" || ! -s "$catalog" || Assets/Glint.png -nt "$catalog" || Asse
   icon_changed=true
 fi
 if [[ "$mode" == --stage && -f Assets/ReleaseKey.pub ]]; then
-  # Only embed a single Ed25519 public key. Never ship the key comment or a private file.
-  awk 'NR == 1 && $1 == "ssh-ed25519" && $2 ~ /^[A-Za-z0-9+\/]+$/ && length($2) == 68 {print $1, $2; ok=1}
-       END {if (!ok || NR != 1) exit 1}' Assets/ReleaseKey.pub > "$bundle/Contents/Resources/ReleaseKey.pub"
+  read_release_key Assets/ReleaseKey.pub > "$bundle/Contents/Resources/ReleaseKey.pub"
+elif [[ "$mode" == --zip-stage && -n "$release_key" ]]; then
+  printf '%s\n' "$release_key" > "$bundle/Contents/Resources/ReleaseKey.pub"
 fi
 install -m 644 LICENSE "$bundle/Contents/Resources/LICENSE"
 install -m 644 .build/checkouts/zstd/LICENSE "$bundle/Contents/Resources/LICENSE-zstd"
@@ -102,6 +133,12 @@ if [[ "$mode" == --stage ]]; then
   strip -S -x "$binary"
   [[ "$(lipo -archs "$binary")" == "$architecture" ]] ||
     { echo "Expected a $architecture binary." >&2; exit 1; }
+elif [[ "$mode" == --zip-stage ]]; then
+  strip -S -x "$binary"
+  case "$(lipo -archs "$binary")" in
+    'arm64 x86_64'|'x86_64 arm64') ;;
+    *) echo 'Expected a universal binary.' >&2; exit 1 ;;
+  esac
 elif [[ "$mode" == --package ]]; then
   strip -S -x "$binary"
   architectures=" $(lipo -archs "$binary") "
@@ -118,8 +155,8 @@ cat > "$bundle/Contents/Info.plist" <<PLIST
   <key>CFBundleIconName</key><string>Glint</string>
   <key>CFBundleName</key><string>Glint</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>3</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$build_number</string>
   $channel_plist
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
@@ -129,7 +166,7 @@ cat > "$bundle/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force --options runtime --sign - "$bundle"
 codesign --verify --strict "$bundle"
-if [[ "$mode" == --stage || "$mode" == --package ]]; then exit 0; fi
+if [[ "$mode" == --stage || "$mode" == --zip-stage || "$mode" == --package ]]; then exit 0; fi
 # In-place rebuilds can leave Launch Services showing the old placeholder.
 if [[ "$icon_changed" == true ]]; then
   touch "$bundle"

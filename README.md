@@ -15,7 +15,7 @@ Glint puts **remaining AI usage, reset times and agent activity** at the top of 
 
 If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
 
-> v0.2 is under development. The DMG below is for v0.1.0. See the [source and Homebrew distribution plan](docs/packaging.md).
+> v0.2 is under development. Its ZIP and Homebrew Cask are being tested locally and have yet to be published. The download below is the v0.1.0 Community DMG. [v0.2 packaging](docs/packaging.md).
 
 **[Download Glint 0.1.0 for Mac](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.1.0)
 
@@ -23,11 +23,13 @@ macOS 14+ · Apple Silicon and Intel · Turkish interface · Screenshots use sam
 
 ## Installation
 
+### v0.1.0 Community DMG
+
 1. Download the DMG above. No Xcode, Apple Developer membership or Homebrew installation is needed.
 2. Open the DMG, drag **Glint** into **Applications**, then eject the disk image.
 3. Open Glint from **Applications**. Look for the notch at the top center of the screen. Glint runs without a Dock icon.
 
-> **First launch** · This community build is ad hoc signed. It has no Developer ID signature or Apple notarization. macOS may block it. If the warning concerns an unidentified developer and you trust the download, Apple documents the per-app option under [System Settings → Privacy & Security → Open Anyway](https://support.apple.com/en-us/102445). Stop if macOS reports malware or damage.
+> This community build uses ad hoc signing and lacks Developer ID and Apple notarization. Gatekeeper may block it. Stop if macOS reports malware or damage.
 
 <details>
 <summary>Optional download check</summary>
@@ -41,6 +43,10 @@ shasum -a 256 -c Glint-0.1.0-community.dmg.sha256
 
 </details>
 
+### v0.2 ZIP and Homebrew Cask
+
+Once v0.2 is published, the universal ZIP from GitHub Releases will support Apple Silicon and Intel without an Xcode installation. Extract it and move `Glint.app` into `/Applications` or `~/Applications`. The planned Homebrew command is `brew install --cask aetherixdevtr/tap/glint`. The current ZIP and Cask are for local testing. The ZIP contains an ad hoc signed app. Gatekeeper may block it because it lacks Developer ID and notarization.
+
 ### Build from source
 
 The app targets macOS 14 or later. Building requires a Mac that can run **Xcode 26 or newer**, with full Xcode selected as the active developer directory. Open Xcode once to complete setup. The first build needs internet access to fetch [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7).
@@ -53,7 +59,7 @@ cd Glint
 
 You can also [download the source ZIP](https://github.com/Aetherixdevtr/Glint/archive/refs/heads/main.zip), extract it, open Terminal in the extracted folder and run `bash install.sh`.
 
-The script builds and signs the app locally. Open `~/Applications/Glint.app` after installation. No paid Apple Developer account is required. Look at the **top center of the screen**. Glint runs without a Dock icon. The installer stops if a copy already exists. See [updating or removing Glint](#updating-or-removing-glint).
+The installer uses `script/build_and_run.sh --stage` to build and sign the app locally. It stops if a copy already exists. Open `~/Applications/Glint.app` after installation. No paid Apple Developer account is required. Look at the **top center of the screen**. Glint runs without a Dock icon. See [updating or removing Glint](#updating-or-removing-glint).
 
 ### First launch
 
@@ -101,6 +107,8 @@ Pending approvals take priority. Ordinary ChatGPT and Grok Bot chats do not prod
 
 ### Quota alerts
 
+In v0.2, the notch also shows time until reset. Optional low-quota alerts cover Claude Desktop and Grok Desktop when remaining quota drops below 20% within the same verified account and quota period.
+
 Enable **Kota bildirimleri** and grant macOS notification permission under **Bildirimler**. Keep Glint running. It normally checks eligible sources about every five minutes and near known resets. **Renewal requires fresh data** confirming that usage is available again. A reset time alone cannot trigger a notification.
 
 ## Privacy
@@ -111,9 +119,9 @@ Task tracking is optional. A local helper can receive private text in agent even
 
 ## Updating or removing Glint
 
-1. Before moving the app, disconnect task commands under **Görevler → … → Bağlantıyı kaldır**. If you connected the Claude Code status line, remove it under **Servisler → Claude Code bağlantısı** too.
-2. Quit with the power button in settings. Move the installed Glint app to the Trash. The DMG uses `/Applications` and the source installer uses `~/Applications`. Restart any agent sessions that still reference the old path.
-3. To update the DMG installation, download the new DMG and repeat the installation steps. For a source build, run `git pull --ff-only` inside your clone or extract a new ZIP. Repeat the install command and reconnect your agents.
+v0.1.0 requires a manual upgrade. In v0.2, **Ayarlar → Güncellemeler** can check GitHub for releases. In-app installation requires a supported app location and an installed release public key. A ZIP or Cask copy downloads and verifies a signed ZIP, then updates in place. A source copy verifies a signed Git tag before building with Xcode. The development tree has no production release key. [Update verification and packaging](docs/packaging.md).
+
+Before moving or removing Glint, disconnect task commands under **Görevler → … → Bağlantıyı kaldır** and remove any Glint status line under **Servisler → Claude Code bağlantısı**. Quit Glint, then move the app to its new location or to the Trash. Look in `/Applications` or `~/Applications`. For a Cask installation, use `brew uninstall --cask aetherixdevtr/tap/glint` to remove the app and its Homebrew installation record. Reconnect your agents after moving the app.
 
 ## Development
 
@@ -122,7 +130,7 @@ swift test -c release
 CONFIGURATION=release ./script/build_and_run.sh --verify
 ```
 
-Verification launches a development copy in `dist/Glint.app` with separate preferences and notification permission. Quit the installed copy first. Keep hooks pointed at the installation you intend to use. A local build uses ad hoc signing. See [packaging](docs/packaging.md) for the two source distribution channels and legacy DMG workflow.
+Verification launches a development copy in `dist/Glint.app` with separate preferences and notification permission. Quit the installed copy first. Keep hooks pointed at the installation you intend to use. A local build uses ad hoc signing. See [packaging](docs/packaging.md) for ZIP, Cask, source and legacy DMG workflows.
 
 [Diagnostics](docs/integrations.md#diagnostics) · [Distribution checks](docs/integrations.md#privacy-and-distribution)
 
