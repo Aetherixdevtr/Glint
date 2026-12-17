@@ -7,6 +7,35 @@ final class SettingsButton: NSButton {
     var fill: NSColor = .clear { didSet { updateFill() } }
     private var hovered = false { didSet { updateFill() } }
 
+    var linkIcon: String?
+    var isSelectedLink = false
+    var accentIcon = false
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let linkIcon else { super.draw(dirtyRect); return }
+        if isSelectedLink {
+            let path = NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10)
+            NSGradient(starting: PanelTheme.color(0x136E64), ending: PanelTheme.color(0x052A3E))?
+                .draw(in: path, angle: 0)
+        }
+        let tint: NSColor = isSelectedLink || accentIcon || hovered ? PanelTheme.accent : .white
+        if let icon = PanelTheme.icon(linkIcon, size: 15) {
+            let rect = CGRect(x: 20 - icon.size.width / 2, y: (bounds.height - icon.size.height) / 2,
+                              width: icon.size.width, height: icon.size.height)
+            NSGraphicsContext.current?.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
+            icon.draw(in: rect)
+            tint.setFill()
+            rect.fill(using: .sourceAtop)
+            NSGraphicsContext.current?.cgContext.endTransparencyLayer()
+        }
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13, weight: isSelectedLink ? .semibold : .regular),
+            .foregroundColor: isHighlighted ? PanelTheme.accent : NSColor.white
+        ]
+        let height = (title as NSString).size(withAttributes: attrs).height
+        (title as NSString).draw(at: NSPoint(x: 42, y: floor((bounds.height - height) / 2)), withAttributes: attrs)
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverArea { removeTrackingArea(hoverArea) }
@@ -20,6 +49,7 @@ final class SettingsButton: NSButton {
     override func mouseExited(with event: NSEvent) { hovered = false }
 
     private func updateFill() {
+        needsDisplay = true
         let highlight = NSColor.white.withAlphaComponent(0.07)
         layer?.backgroundColor = (hovered && isEnabled ? highlight : fill).cgColor
     }
@@ -32,9 +62,7 @@ final class SettingsLandscape: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let w = bounds.width, h = bounds.height
-        let sky = [NSColor(srgbRed: 0.085, green: 0.082, blue: 0.25, alpha: 1),
-                   NSColor(srgbRed: 0.36, green: 0.32, blue: 0.68, alpha: 1),
-                   NSColor(srgbRed: 0.93, green: 0.60, blue: 0.62, alpha: 1)]
+        let sky = [0x042341, 0x0E6382, 0x59D6CA].map(PanelTheme.color)
         NSGradient(colors: sky)?.draw(in: bounds, angle: 90)
         for i in 0..<80 {
             let x = CGFloat((i * 91 + i*i * 13) % 541) / 541
@@ -60,7 +88,7 @@ final class SettingsLandscape: NSView {
             }
             path.line(to: CGPoint(x: w, y: h))
             path.close()
-            NSColor(srgbRed: 0.065, green: 0.055, blue: 0.17, alpha: 0.33 + CGFloat(i) * 0.19).setFill()
+            PanelTheme.background.withAlphaComponent(0.33 + CGFloat(i) * 0.19).setFill()
             path.fill()
         }
     }

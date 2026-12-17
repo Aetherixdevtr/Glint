@@ -73,8 +73,8 @@
 
 - [ ] **Tüm AI servislerinin kullanım limitleri** — Codex, Antigravity ve Grok için gerçek kota verisi doğrulandı. Claude bağlantılarının doğrulamasını tamamla ve kota verisi sunan diğer servislere kapsamı genişlet. Alınamayan veriyi sıfır gösterme.
 - [ ] **Günlük, haftalık ve oturum bazlı kotalar** — Günlük, haftalık ve beş saatlik dönemler kodda tanımlı. Servisin sunduğu oturum kotasını ayrıca göster. Sabit süreli bir dönemi otomatik olarak oturum sayma.
-- [ ] **Kota yenilenme geri sayımı** — Panelde mevcut yenilenme tarihinin ve saatinin yanında kalan süreyi göster.
-- [ ] **Kota azaldığında bildirim** — Mevcut limit doldu uyarısına ek olarak kota tükenmeden önce haber ver.
+- [x] **Kota yenilenme geri sayımı** — Panelde mevcut yenilenme tarihinin ve saatinin yanında kalan süreyi göster.
+- [x] **Kota azaldığında bildirim** — Claude Desktop ve Grok Desktop’ta doğrulanan hesap için %20 altına ilk geçişte haber ver.
 - [ ] **Kota yenilendiğinde bildirim** — Bildirim kodu ve ayarı mevcut. Gerçek yenilenme olayının macOS Bildirim Merkezi’ne teslimini uçtan uca doğrula.
 
 ### Yeni özellikler

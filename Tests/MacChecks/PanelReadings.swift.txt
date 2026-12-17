@@ -1,0 +1,23 @@
+
+@testable import GlintCore
+extension Services {
+    // Compiled exclusively into the test copy. Never start provider discovery or quota requests.
+    func showTestRows() {
+        precondition(Bundle.main.bundleIdentifier?.hasPrefix("local.glint.panel.") == true)
+        let now = Date()
+        detected = Assistant.quotaSources
+        for (source, value) in zip(detected, [28.0, 64, 100, 12]) {
+            UserDefaults.standard.set(true, forKey: ServicePrivacy.key(source))
+            let limit = Limit(id: "sample", title: "Örnek · Haftalık", remaining: value,
+                              reset: now.addingTimeInterval(7_200 + 60 * value))
+            readings[source] = Reading(time: now, limits: [limit])
+        }
+    }
+
+    func clearTestRows() {
+        precondition(Bundle.main.bundleIdentifier?.hasPrefix("local.glint.panel.") == true)
+        for source in detected { UserDefaults.standard.removeObject(forKey: ServicePrivacy.key(source)) }
+        readings = [:]
+        detected = []
+    }
+}

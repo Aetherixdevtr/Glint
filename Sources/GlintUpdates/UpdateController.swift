@@ -17,6 +17,14 @@ struct ReleaseVersion: Comparable, Sendable, CustomStringConvertible {
     }
 }
 
+private final class FeedPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 struct GitHubRelease: Decodable, Sendable {
     let tag_name: String
     let draft: Bool
@@ -27,21 +35,38 @@ struct GitHubRelease: Decodable, Sendable {
         return ReleaseVersion(String(tag_name.dropFirst()))
     }
 
+    static let metadataLimit = 1_048_576
+
+    static func readVersion<Body: AsyncSequence>(_ bytes: Body, length: Int64) async throws -> ReleaseVersion
+        where Body.Element == UInt8 {
+        guard length <= metadataLimit else { throw URLError(.dataLengthExceedsMaximum) }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < metadataLimit else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        guard let version = try JSONDecoder().decode(Self.self, from: data).version else {
+            throw URLError(.badServerResponse)
+        }
+        return version
+    }
+
     static func latest() async throws -> ReleaseVersion {
         let url = URL(string: "https://api.github.com/repos/Aetherixdevtr/Glint/releases/latest")!
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForResource = 25
         config.httpShouldSetCookies = false
-        let session = URLSession(configuration: config)
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        let session = URLSession(configuration: config, delegate: FeedPolicy(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url)
         request.setValue("Glint-macOS", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200,
-              let version = try JSONDecoder().decode(Self.self, from: data).version else {
+        let (bytes, response) = try await session.bytes(for: request)
+        guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }
-        return version
+        return try await readVersion(bytes, length: response.expectedContentLength)
     }
 }
 
@@ -145,7 +170,7 @@ public final class UpdateController {
                 installed = true
                 status = "Güncelleme kuruldu. Glint’ten çıkıp uygulamayı yeniden aç."
             } catch {
-                status = error.localizedDescription
+                status = (error as? UpdateFailure ?? .replace).localizedDescription
                 scheduleCheck()
             }
             busy = false

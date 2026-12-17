@@ -158,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch.present(current, percentage: value, withLimit: services.withLimit, activity: task?.state ?? .idle)
         settings?.updatePermissions()
         settings?.updateTaskLabels()
+        settings?.updateToday()
         if let dashboard, dashboard.initialGroups != services.groups {
             collapse()
             return

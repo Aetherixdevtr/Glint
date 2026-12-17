@@ -169,3 +169,33 @@ import Testing
     #expect(try Data(contentsOf: realTarget) == Data([1]))
     #expect(try Data(contentsOf: candidate) == Data([2]))
 }
+
+@Test func releaseMetadataIsBoundedEvenWithoutContentLength() async throws {
+    let payload = Data(#"{"tag_name":"v0.2.1","draft":false,"prerelease":false}"#.utf8)
+    let actual = try await GitHubRelease.readVersion(payload.asyncBytes, length: -1)
+    #expect(actual == ReleaseVersion("0.2.1"))
+    for length: Int64 in [-1, Int64(GitHubRelease.metadataLimit + 1)] {
+        do {
+            _ = try await GitHubRelease.readVersion(
+                Data(repeating: 32, count: GitHubRelease.metadataLimit + 1).asyncBytes, length: length)
+            Issue.record("Oversized response accepted")
+        } catch let error as URLError {
+            #expect(error.code == .dataLengthExceedsMaximum)
+        }
+    }
+}
+
+private struct TestBytes: AsyncSequence, AsyncIteratorProtocol {
+    let data: Data
+    var index = 0
+    func makeAsyncIterator() -> Self { self }
+    mutating func next() async -> UInt8? {
+        guard index < data.count else { return nil }
+        defer { index += 1 }
+        return data[index]
+    }
+}
+
+private extension Data {
+    var asyncBytes: TestBytes { TestBytes(data: self) }
+}

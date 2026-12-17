@@ -3,67 +3,27 @@ import GlintCore
 import GlintUpdates
 
 @MainActor
-private class Canvas: NSView {
-    override var isFlipped: Bool { true }
-
-    @discardableResult
-    func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat,
-             color: NSColor, radius: CGFloat = 14) -> Canvas {
-        let box = Canvas(frame: CGRect(x: x, y: y, width: w, height: h))
-        box.wantsLayer = true
-        box.layer?.backgroundColor = color.cgColor
-        box.layer?.cornerRadius = radius
-        box.layer?.cornerCurve = .continuous
-        addSubview(box)
-        return box
-    }
-
-    func rule(_ y: CGFloat, inset: CGFloat = 0) {
-        box(inset, y, bounds.width - inset, 1, color: .white.withAlphaComponent(0.065), radius: 0)
-    }
-
-    func symbol(_ name: String, in rect: CGRect, size: CGFloat, color: NSColor) {
-        let view = NSImageView(frame: rect)
-        view.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
-        view.symbolConfiguration = .init(pointSize: size, weight: .medium)
-        view.contentTintColor = color
-        view.setAccessibilityElement(false)
-        addSubview(view)
-    }
-
-    @discardableResult
-    func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat,
-              _ weight: NSFont.Weight = .regular, _ color: NSColor = .white) -> NSTextField {
-        let label = NSTextField(labelWithString: value)
-        label.font = .systemFont(ofSize: size, weight: weight)
-        label.textColor = color
-        label.sizeToFit()
-        label.setFrameOrigin(CGPoint(x: x, y: y))
-        addSubview(label)
-        return label
-    }
-}
-
-@MainActor
 final class SettingsWindow: NSWindow, NSWindowDelegate {
     private let updates: UpdateController
     private let services: Services
-    private let canvas = Canvas()
+    private let canvas = PanelBackground()
+    private weak var today: PanelToday?
+    private weak var quickJump: SettingsButton?
     private let preview = NotchButton(frame: CGRect(x: 175, y: 0, width: 192, height: 34))
-    private var sectionIndex = 0
+    private var section: PanelSection = .today
     private var sample: Assistant = .chatGPT
     private weak var effectMenu: NSPopUpButton?
     private var serviceButtons: [SettingsButton] = []
-    private let accent = NSColor(srgbRed: 0.71, green: 0.64, blue: 1, alpha: 1)
-    private let muted = NSColor(srgbRed: 0.65, green: 0.66, blue: 0.71, alpha: 1)
-    private let surface = NSColor(srgbRed: 0.155, green: 0.155, blue: 0.18, alpha: 1)
+    private let accent = PanelTheme.accent
+    private let muted = PanelTheme.secondary
+    private let surface = PanelTheme.control
     private var permissionNote = ""
     private var previewEvent = LimitEvent.renewed
     private let previewEvents: [LimitEvent] = [.exhausted, .renewed, .lowQuota]
     private weak var previewMessage: NSTextField?
     var taskStatus: ((Assistant) -> (received: Bool, activity: Activity)?)?
     private var taskButtons: [Assistant: SettingsButton] = [:]
-    private var taskDots: [Assistant: Canvas] = [:]
+    private var taskDots: [Assistant: PanelCanvas] = [:]
     private var checks: [Assistant: QuotaRequest] = [:]
     private var setups: [Assistant: ActivitySetup] = [:]
     private var taskApps: [Assistant: URL] = [:]
@@ -81,22 +41,26 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     init(services: Services, updates: UpdateController) {
         self.updates = updates
         self.services = services
-        super.init(contentRect: CGRect(x: 0, y: 0, width: 600, height: 536),
+        let size = PanelTheme.size
+        let screen = NSScreen.main?.visibleFrame.size ?? size
+        let scale = min(1, screen.width / size.width, screen.height / size.height)
+        super.init(contentRect: CGRect(x: 0, y: 0, width: size.width * scale, height: size.height * scale),
                    styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                    backing: .buffered, defer: false)
         updates.changed = { [weak self] in
-            if self?.sectionIndex == 4 { self?.reload() }
+            if self?.section == .updates { self?.reload() }
         }
         isReleasedWhenClosed = false
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
-        title = "Glint Ayarları"
+        title = "Glint"
         isMovableByWindowBackground = true
         appearance = NSAppearance(named: .darkAqua)
         titlebarSeparatorStyle = .none
         isOpaque = true
-        backgroundColor = NSColor(srgbRed: 0.092, green: 0.092, blue: 0.108, alpha: 1)
+        backgroundColor = PanelTheme.background
         contentView = canvas
+        canvas.bounds.size = size
         delegate = self
         NSWorkspace.shared.notificationCenter.addObserver(preview, selector: #selector(NotchButton.updateMotion),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
@@ -104,11 +68,17 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             name: .NSProcessInfoPowerStateDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(checkConnections),
             name: NSApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateToday),
+            name: .NSCalendarDayChanged, object: nil)
         center()
         reload()
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "k", attachedSheet == nil {
+            showQuickJump()
+            return true
+        }
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "w" {
             performClose(nil)
             return true
@@ -120,9 +90,15 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         cancelChecks()
+        today?.stop()
         onClose?()
     }
-    func windowDidChangeOcclusionState(_ notification: Notification) { preview.updateMotion() }
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        preview.updateMotion()
+        updateToday()
+    }
+
+    @objc func updateToday() { today?.update() }
 
     private func button(_ parent: NSView, _ title: String, _ symbol: String,
                         _ frame: CGRect, _ action: Selector, tag: Int = 0) -> SettingsButton {
@@ -147,7 +123,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     }
 
     @discardableResult
-    private func headerAction(_ page: Canvas, _ title: String, _ symbol: String, _ action: Selector) -> SettingsButton {
+    private func headerAction(_ page: PanelCanvas, _ title: String, _ symbol: String, _ action: Selector) -> SettingsButton {
         let b = button(page, title, symbol, .zero, action)
         let width = ceil(b.intrinsicContentSize.width) + 20
         b.frame = CGRect(x: 542 - width, y: 0, width: width, height: 26)
@@ -157,6 +133,8 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     }
 
     func reload() {
+        today?.stop()
+        today = nil
         canvas.subviews.forEach { $0.removeFromSuperview() }
         preview.removeFromSuperview()
         preview.updateMotion()
@@ -168,43 +146,60 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         taskLabels.removeAll()
         taskDots.removeAll()
 
-        let bar = canvas.box(0, 0, 600, 82, color: NSColor(srgbRed: 0.071, green: 0.071, blue: 0.085, alpha: 1), radius: 0)
-        let mark = NSImageView(frame: CGRect(x: 240, y: 8, width: 24, height: 24))
-        mark.image = NSApp.applicationIconImage
-        mark.imageScaling = .scaleProportionallyUpOrDown
-        mark.setAccessibilityElement(false)
-        bar.addSubview(mark)
-        bar.text("Glint Ayarları", 268, 12, 13, .semibold)
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1"
-        let quit = button(bar, "", "power", CGRect(x: 555, y: 7, width: 28, height: 26), #selector(quitApp))
-        quit.toolTip = "Glint’ten çık · Sürüm " + version
+        let navigation = PanelNavigation(target: self, action: #selector(changeTab(_:)))
+        navigation.draw(on: canvas, selected: section)
+        quickJump = button(canvas, "Hızlı geçiş   ⌘ K", "magnifyingglass",
+                           CGRect(x: 798, y: 27, width: 138, height: 29), #selector(showQuickJump))
+        quickJump?.fill = PanelTheme.surface
+        quickJump?.layer?.cornerRadius = 14
+        quickJump?.layer?.borderColor = PanelTheme.line.cgColor
+        quickJump?.layer?.borderWidth = 1
+        quickJump?.identifier = .init("panel.jump")
+        let settings = button(canvas, "", "slider.horizontal.3", CGRect(x: 950, y: 26, width: 34, height: 30),
+                              #selector(changeTab(_:)), tag: PanelSection.appearance.rawValue)
+        settings.image = PanelTheme.icon("slider.horizontal.3", size: 17)
+        settings.toolTip = "Çentik görünümü"
+        settings.setAccessibilityLabel(settings.toolTip)
+        let quit = button(canvas, "", "power", CGRect(x: 136, y: 561, width: 29, height: 30), #selector(quitApp))
+        quit.toolTip = "Glint’ten çık · " + updates.version
         quit.setAccessibilityLabel("Glint’ten çık")
-        let names = ["Görünüm", "Servisler", "Bildirimler", "Görevler", "Güncelleme"]
-        let icons = ["slider.horizontal.3", "square.stack.3d.up", "bell", "waveform.path.ecg", "arrow.down.circle"]
-        bar.rule(81)
-        for i in names.indices {
-            let active = sectionIndex == i
-            let x = CGFloat(10 + i * 116)
-            let item = button(bar, names[i], icons[i], CGRect(x: x, y: 41, width: 116, height: 34),
-                              #selector(changeTab(_:)), tag: i)
-            item.font = .systemFont(ofSize: 13, weight: active ? .semibold : .medium)
-            item.contentTintColor = active ? accent : muted
-            item.setAccessibilityValue(active ? "Seçili" : "")
-            if active { bar.box(x + 9, 80, 98, 2, color: accent, radius: 1) }
+
+        if section == .today {
+            let view = PanelToday(services: services, navigation: navigation)
+            // The date shares the header. Keep both navigation controls above that transparent area.
+            canvas.addSubview(view, positioned: .below, relativeTo: quickJump)
+            today = view
+            view.update()
+            return
         }
-        let page = canvas.box(29, 104, 542, 416, color: .clear, radius: 0)
-        let headings = ["Çentik görünümü", "Kota takibi", "Bildirimler", "Görev takibi", "Güncellemeler"]
-        page.text(headings[sectionIndex], 0, 0, 21, .semibold)
-        switch sectionIndex {
-        case 0: appearancePage(page)
-        case 1: servicePage(page)
-        case 2: notificationPage(page)
-        case 3: tasksPage(page)
-        default: updatesPage(page)
+
+        let body = canvas.box(289, 125, 598, 470, color: PanelTheme.surface, radius: 18)
+        let page = body.box(28, 26, 542, 418, color: .clear, radius: 0)
+        page.text(section.heading, 0, 0, 21, .semibold)
+        switch section {
+        case .today: break
+        case .appearance: appearancePage(page)
+        case .services: servicePage(page)
+        case .notifications: notificationPage(page)
+        case .tasks: tasksPage(page)
+        case .updates: updatesPage(page)
         }
     }
 
-    private func updatesPage(_ page: Canvas) {
+    @objc private func showQuickJump() {
+        guard let quickJump else { return }
+        let menu = NSMenu()
+        for destination in PanelSection.allCases {
+            let item = menu.addItem(withTitle: destination.heading, action: #selector(changeTab(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = destination.rawValue
+            item.image = PanelTheme.icon(destination.symbol, size: 14)
+            item.state = destination == section ? .on : .off
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: quickJump.bounds.height + 4), in: quickJump)
+    }
+
+    private func updatesPage(_ page: PanelCanvas) {
         page.text("Glint " + updates.version + " · " + updates.channel, 0, 34, 13, .regular, muted)
         let canCheck = updates.canCheck
         let check = headerAction(page, "Güncellemeleri denetle", "arrow.clockwise", #selector(checkUpdates))
@@ -254,13 +249,13 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         }
     }
 
-    private func providerList(_ page: Canvas, count: Int) -> Canvas {
+    private func providerList(_ page: PanelCanvas, count: Int) -> PanelCanvas {
         let list = page.box(0, 63, 542, CGFloat(63 * count + 1), color: .clear, radius: 0)
         for index in 0...count { list.rule(CGFloat(index * 63)) }
         return list
     }
 
-    private func provider(_ service: Assistant, name: String, in list: Canvas, y: CGFloat) {
+    private func provider(_ service: Assistant, name: String, in list: PanelCanvas, y: CGFloat) {
         let icon = NSImageView(image: service.icon(size: 36))
         icon.frame = CGRect(x: 0, y: y + 14, width: 36, height: 36)
         icon.setAccessibilityElement(false)
@@ -268,7 +263,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         list.text(name, 47, y + 13, 13, .semibold)
     }
 
-    private func appearancePage(_ page: Canvas) {
+    private func appearancePage(_ page: PanelCanvas) {
         let sky = SettingsLandscape(frame: CGRect(x: 0, y: 47, width: 542, height: 146))
         sky.wantsLayer = true
         sky.layer?.cornerRadius = 12
@@ -280,10 +275,10 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         sky.addSubview(preview.effects)
         sky.addSubview(preview)
         let dockWidth = CGFloat(Assistant.brands.count * 34 + 6)
-        let dock = Canvas(frame: CGRect(x: (542 - dockWidth) / 2, y: 98, width: dockWidth, height: 34))
+        let dock = PanelCanvas(frame: CGRect(x: (542 - dockWidth) / 2, y: 98, width: dockWidth, height: 34))
         dock.wantsLayer = true
         dock.layer?.cornerRadius = 10
-        dock.layer?.backgroundColor = NSColor(srgbRed: 0.075, green: 0.065, blue: 0.13, alpha: 1).cgColor
+        dock.layer?.backgroundColor = PanelTheme.background.cgColor
         sky.addSubview(dock)
         for (i, assistant) in Assistant.brands.enumerated() {
             let b = button(dock, "", "", CGRect(x: 4 + 34 * i, y: 3, width: 32, height: 28),
@@ -349,7 +344,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         preview.updateMotion()
     }
 
-    private func addSwitch(_ parent: Canvas, y: CGFloat, on: Bool, action: Selector, name: String,
+    private func addSwitch(_ parent: PanelCanvas, y: CGFloat, on: Bool, action: Selector, name: String,
                            tag: Int = 0, enabled: Bool = true) {
         let control = NSSwitch()
         control.controlSize = .small
@@ -367,11 +362,11 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     func showServices() {
         testAfterGrant = false
         permissionNote = ""
-        sectionIndex = 1
+        section = .services
         reload()
     }
 
-    private func servicePage(_ page: Canvas) {
+    private func servicePage(_ page: PanelCanvas) {
         headerAction(page, "Yeniden tara", "arrow.clockwise", #selector(scan))
         page.text("Kotasını takip etmek istediğin servisleri seç.", 0, 32, 12, .regular, muted)
         let list = providerList(page, count: Assistant.quotaSources.count)
@@ -435,7 +430,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     }
 
     func updatePermissions() {
-        guard sectionIndex == 2, lastAccess != services.access else { return }
+        guard section == .notifications, lastAccess != services.access else { return }
         if testAfterGrant && services.allowed {
             testAfterGrant = false
             sendTestNotification()
@@ -445,7 +440,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         reload()
     }
 
-    private func notificationPage(_ page: Canvas) {
+    private func notificationPage(_ page: PanelCanvas) {
         let access = services.access
         lastAccess = access
         page.text("Kota değişiklikleri için macOS bildirimleri al.", 0, 32, 12, .regular, muted)
@@ -503,7 +498,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         scene.layer?.cornerCurve = .continuous
         scene.layer?.masksToBounds = true
         page.addSubview(scene)
-        let overlay = Canvas(frame: scene.bounds)
+        let overlay = PanelCanvas(frame: scene.bounds)
         scene.addSubview(overlay)
         let banner = overlay.box(86, 12, 370, 68, color: surface, radius: 15)
         let icon = NSImageView(frame: CGRect(x: 10, y: 12, width: 44, height: 44))
@@ -649,7 +644,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     @objc private func checkConnections() { runChecks(approveCodex: false) }
 
     private func runChecks(approveCodex: Bool) {
-        guard sectionIndex == 3, !taskLabels.isEmpty else { return }
+        guard section == .tasks, !taskLabels.isEmpty else { return }
         for service in taskProviders where services.enabled.contains(service) && ServicePrivacy.permitsActivity(service) {
             guard checks[service] == nil else { continue }
             let request = QuotaRequest()
@@ -730,12 +725,12 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             action.frame = CGRect(x: 503 - width, y: action.frame.minY, width: width, height: 25)
             action.toolTip = launchesApp ? service.rawValue + " uygulamasını aç" : nil
             action.setAccessibilityLabel(action.toolTip ?? service.rawValue + " · " + title)
-            action.fill = title == "Bağla" ? NSColor(srgbRed: 0.21, green: 0.18, blue: 0.32, alpha: 1) : surface
-            action.contentTintColor = title == "Bağla" ? NSColor(srgbRed: 0.81, green: 0.76, blue: 1, alpha: 1) : .white
+            action.fill = title == "Bağla" ? PanelTheme.selection : surface
+            action.contentTintColor = title == "Bağla" ? accent : .white
         }
     }
 
-    private func tasksPage(_ page: Canvas) {
+    private func tasksPage(_ page: PanelCanvas) {
         page.text("Arka plandaki görevleri ve izin isteklerini çentikte gör.", 0, 32, 12, .regular, muted)
         headerAction(page, "Kontrol et", "arrow.clockwise", #selector(checkConnections))
         let list = providerList(page, count: taskProviders.count)
@@ -756,7 +751,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             more.toolTip = "Bağlantı bilgileri ve kaldırma"
         }
         checkConnections()
-        let privacy = page.box(0, 334, 542, 81, color: NSColor(srgbRed: 0.122, green: 0.119, blue: 0.15, alpha: 1), radius: 10)
+        let privacy = page.box(0, 334, 542, 81, color: PanelTheme.background, radius: 10)
         privacy.symbol("lock.shield", in: CGRect(x: 12, y: 12, width: 22, height: 22), size: 15, color: accent)
         privacy.text("Gizlilik", 43, 14, 13, .semibold)
         privacy.text("Glint ekranını okumaz. Mesajları, yanıtları ve araç çıktılarını kaydetmez.", 43, 35, 12, .regular, muted)
@@ -909,12 +904,15 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         result.beginSheetModal(for: self)
     }
 
-    @objc private func changeTab(_ sender: NSButton) {
-        if sender.tag != 2 { testAfterGrant = false; permissionNote = "" }
-        sectionIndex = sender.tag
-        if sectionIndex == 2 { services.checkNotificationAuthorization() }
+    @objc private func changeTab(_ sender: Any) {
+        guard let tag = (sender as? NSButton)?.tag ?? (sender as? NSMenuItem)?.tag,
+              let destination = PanelSection(rawValue: tag) else { return }
+        if destination != .notifications { testAfterGrant = false; permissionNote = "" }
+        section = destination
+        if section == .notifications { services.checkNotificationAuthorization() }
         reload()
     }
+
     @objc private func changeSample(_ sender: NSButton) { sample = Assistant.brands[sender.tag]; updatePreview() }
     @objc private func stepEffect(_ sender: NSButton) {
         guard let menu = effectMenu, menu.numberOfItems > 0 else { return }
@@ -988,7 +986,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     }
 
     private func explainBlockedTest() {
-        guard sectionIndex == 2, attachedSheet == nil else { return }
+        guard section == .notifications, attachedSheet == nil else { return }
         let sheet = NSAlert()
         sheet.messageText = "Glint bildirimlerine izin ver"
         sheet.informativeText = """
@@ -1018,7 +1016,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             guard let self else { return }
             requestingPermission = false
             services.checkNotificationAuthorization()
-            guard sectionIndex == 2 else { return }
+            guard section == .notifications else { return }
             permissionNote = status == .unavailable ? status.description : ""
             reload()
         }
@@ -1035,7 +1033,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             guard let self else { return }
             sendingTest = false
             services.checkNotificationAuthorization()
-            guard sectionIndex == 2 else { return }
+            guard section == .notifications else { return }
             permissionNote = result.description
             reload()
             if result == .blocked { explainBlockedTest() }

@@ -1,0 +1,58 @@
+import AppKit
+import UserNotifications
+@testable import GlintCore
+
+@MainActor
+func checkDelivery() async -> Bool {
+    let access = await GlintNotifications.access()
+    guard access.permitted else { print("Notification permission unavailable"); return false }
+    GlintNotifications.startPresentation()
+    let center = UNUserNotificationCenter.current()
+    let now = Date()
+    let marker = "Test " + UUID().uuidString.prefix(6)
+    func sample(_ remaining: Double, seconds: Double, reset: Double) -> Reading {
+        let limit = Limit(id: "example", title: marker, remaining: remaining,
+                          reset: now.addingTimeInterval(reset))
+        return Reading(time: now.addingTimeInterval(seconds), limits: [limit])
+    }
+    let prior = sample(30, seconds: -60, reset: -10)
+    let low = sample(15, seconds: -30, reset: -10)
+    let fresh = sample(100, seconds: 0, reset: 3600)
+    var threshold = LowQuotaHistory()
+    threshold.updateAccount(1)
+    guard threshold.observe(prior, at: prior.time, enabled: true).isEmpty else { return false }
+    let crossed = threshold.observe(low, at: low.time, enabled: true)
+    guard crossed.count == 1, threshold.observe(low, at: low.time, enabled: true).isEmpty else { return false }
+    var history = LimitHistory()
+    _ = history.observe(low, at: low.time, accountConfirmed: true)
+    let renewal = history.observe(fresh, at: now, accountConfirmed: true)
+    guard renewal.count == 1, renewal.first?.1 == .renewed else { return false }
+    for (limit, event) in [(crossed[0], LimitEvent.lowQuota)] + renewal {
+        guard await GlintNotifications.deliver(.claude, events: [(limit, event)], isCurrent: { _, _ in true })
+        else { return false }
+        let expected = GlintNotifications.message(event, percent: limit.percent)
+        var delivered = false
+        for _ in 0..<24 {
+            try? await Task.sleep(for: .milliseconds(250))
+            let matches = await center.deliveredNotifications().filter {
+                $0.request.content.title.hasSuffix(marker) && $0.request.content.body == expected
+            }
+            if !matches.isEmpty {
+                print("Delivered", event)
+                center.removeDeliveredNotifications(withIdentifiers: matches.map { $0.request.identifier })
+                delivered = true
+                break
+            }
+        }
+        guard delivered else { return false }
+    }
+    return true
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+Task { @MainActor in
+    let result = await checkDelivery()
+    exit(result ? 0 : 1)
+}
+app.run()

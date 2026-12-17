@@ -73,7 +73,8 @@ public enum AntigravityDesktop {
             if let check, check.isRunning { check.terminate() }
         }
         check.waitUntilExit()
-        return check.terminationStatus == 0
+        return check.terminationReason == .exit && check.terminationStatus == 0 &&
+            SecCodeCheckValidity(code, [], requirement) == errSecSuccess
     }
 
     private final class LocalOnly: NSObject, URLSessionTaskDelegate {

@@ -2,7 +2,7 @@
 
 18 Aralık 2026 · Plan · [Özelliklerin tam açıklamaları](../eklenecek-ozellikler.md)
 
-Her satır, önceki sürümün üzerine kurulabilen bağımsız bir kullanıcı sürümüdür. Numaralar önerilen sırayı gösterir. Tarihler ve deneysel işlerin kapsamı doğrulama sonuçlarına göre belirlenir. v0.1.0 mevcut başlangıç noktasıdır. Aşağıdaki maddeler tamamlanmış sayılmaz.
+Her satır, önceki sürümün üzerine kurulabilen bağımsız bir kullanıcı sürümüdür. Numaralar önerilen sırayı gösterir. Tarihler ve deneysel işlerin kapsamı doğrulama sonuçlarına göre belirlenir. v0.1.0 mevcut başlangıç noktasıdır. İşaretli maddelerin test kapsamı ilgili sürüm raporunda belirtilir.
 
 | Sürüm | Kullanıcıya gelen yenilik | Listedeki madde |
 |---|---|---:|
@@ -30,7 +30,7 @@ Toplam 45 madde. Buna mevcut işlevlerin genişletilmesi ve doğrulanması da da
 2. **Güncelleme kanalları.** Homebrew Cask ve GitHub ZIP aynı hazır uygulamayı sunar. GitHub üzerinden kaynak kurulumu da desteklenir. Güncelleme modülü kota, çentik ve ajan verilerini kullanmasın.
 3. **Kurulum.** Tam Xcode yalnızca kaynak derlemek için gerekir. Dağıtım kimliği `com.cetinhasan.Glint.macOS`, minimum macOS 14 ve artan `CFBundleVersion` korunsun. Hazır uygulamayı sistemin veya kullanıcının Applications klasöründe, kaynak kurulumunu yalnızca kullanıcının Applications klasöründe güncelle.
 4. **Güvenli yayın.** GitHub’daki kararlı sürümü kontrol et. Kullanıcı onayıyla hazır ZIP için arşiv imzasını açmadan önce, kaynak için Git etiketini ve hedef commit’i derlemeden önce doğrula. Kurulu uygulamadaki Ed25519 açık anahtarını kullan. Yeni paketi geçici klasörde denetledikten sonra tek işlemde değiştir. Şimdilik yalnız geçici anahtarla test et. Üretim anahtarı olmayan normal kurulumlarda uygulama içi yükseltmeyi açma. Yerel uygulama imzası yayıncıyı doğrulamaz.
-5. **Sadece gerekli kodu ayır.** Mevcut GlintCore testlerini koru. Services içindeki kota olaylarını bildirim tesliminden ayır. Çentik ve ayarlar aynı ölçümü kullansın. Geri sayım için sağlayıcıya tekrar istek atma. Ayarlarda küçük bir güncelleme ekranı ekle. Büyük arayüz değişimini bu sürüme bağlama.
+5. **Sadece gerekli kodu ayır.** Mevcut GlintCore testlerini koru. Services içindeki kota olaylarını bildirim tesliminden ayır. Çentik ve ayarlar aynı ölçümü kullansın. Geri sayım için sağlayıcıya tekrar istek atma. Güncelleme sayfasını Ayarlar altında tut. Bugün panelinde çalışma alanlarını ve pencere düzenlerini planlanan özellikler olarak göster.
 6. **Yayımdan önce yükseltme provası.** v0.1.0 Community sürümünde güncelleyici yok. v0.2.0 için kullanıcı bir kez elle geçecek. Aynı konuma kurulum ile uygulama yolunun değiştiği durumu ayrı dene. Tercihleri, görev komutlarını, Claude durum satırını ve macOS izinlerini kontrol et. Yeniden izin veya bağlantı gerekiyorsa sürüm notlarında açıkla. Eski ayarları sessizce değiştirme. Ardından ayrı test akışında v0.2.0 → daha yüksek yapı numaralı v0.2.1 test paketi geçişini düğmeyle tamamla. Ara sürümü herkese yayımlamak gerekmez.
 7. **Hata provası.** Yanlış uygulama kimliği, eski sürüm, bozuk imza, değiştirilmiş paket, yarıda kesilen indirme, yetersiz disk, erteleme ve çevrimdışı açılışı dene. Hatalı paket kurulmasın. Geçerli kurulum tekrar açılsın. Kaynak doğrulaması ya da ZIP imzası eksikse ilgili kanalı yayımlama.
 
@@ -42,9 +42,11 @@ Madde adları özellik listesindeki adlarla eşleşir. Her sürüm aşağıdaki 
 
 ### v0.2 · Kota bildirimleri
 
-- [ ] Kota yenilenme geri sayımı
-- [ ] Kota azaldığında bildirim
-- [ ] Kota yenilendiğinde bildirim
+- [x] Kota yenilenme geri sayımı
+- [x] Kota azaldığında bildirim
+- [x] Kota yenilendiğinde bildirim
+
+Yerel doğrulamada örnek kota geçişleri ve gerçek macOS Bildirim Merkezi kullanıldı. Canlı sağlayıcı yenilenmesi beklenmedi.
 
 **Kabul senaryosu** — Örnek eşik %20. Aynı hesap ve dönemde eşik altına ilk geçişte tek bildirim gönder. Eski ölçüm, hesap değişimi ve yinelenen olay yanlış uyarı üretmesin. Uyku sonrası geri sayımı düzelt. Yenilenme bildirimini gerçek Bildirim Merkezi’nde doğrula.
 
@@ -144,7 +146,7 @@ Madde adları özellik listesindeki adlarla eşleşir. Her sürüm aşağıdaki 
 
 **Mimari.** Mevcut Swift, AppKit ve GlintCore üzerinde ilerle. Her özellik grubunun başlatma, durdurma, izin iptali ve veri temizleme davranışını test et. Kapatılan modül gözlemci, görev, zamanlayıcı ve yardımcı süreç bırakmasın. Yeni modülleri ilk kullanımda oluştur. Ayrı bir sürekli süreç gerektiren kararı ölçümle gerekçelendir.
 
-**Arayüz.** v0.2’de güncelleme ve kota görünümlerinden başlayarak ortak renk, yazı ve denetimleri çıkar. v0.3’te modül ayarlarını, v0.5’te pencere düzeni ekranını, v0.7’de AI merkezini bu bileşenlerle kur. 11 numaralı konseptin lacivert ve turkuaz temasını koru. Yalnızca çalışan özellikleri göster.
+**Arayüz.** v0.2’de güncelleme ve kota görünümlerinden başlayarak ortak renk, yazı ve denetimleri çıkar. v0.3’te modül ayarlarını, v0.5’te pencere düzeni ekranını, v0.7’de AI merkezini bu bileşenlerle kur. 11 numaralı konseptin lacivert ve turkuaz temasını koru. Planlanan işlevleri ana panelde açıkça işaretle. Yalnızca çalışan kontrolleri etkinleştir.
 
 **Belirsiz kapsam.** v0.5’ten önce pencere izinlerini, v0.7’den önce imzalı widget ve veri paylaşımını, v0.9’dan önce medya ve indirme kaynaklarını, v0.10’dan önce Finder menülerini, v0.11’den önce donanımı, v0.12’den önce Dock ve kapatma davranışını küçük örneklerle dene. Desteklenmeyen bir işlevi tamamlandı sayma. Güvenli çözüm bulunamazsa o maddeyi açıkça ertele ve kalan paketin bağımsız değerini yeniden değerlendir.
 
