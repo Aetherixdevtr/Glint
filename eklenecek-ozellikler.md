@@ -1,5 +1,7 @@
 # Glint’e eklenecek özellikler
 
+[Sürüm yol haritası](docs/surum-plani.md)
+
 ## 1. Pencere ve masaüstü yönetimi
 
 ### Pencere yerleşimi
