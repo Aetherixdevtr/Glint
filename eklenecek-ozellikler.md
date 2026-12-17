@@ -64,3 +64,26 @@
 | Dosya | Rafa bırak, paylaş, ZIP oluştur |
 | Metin | Kopyala, çevir, not oluştur |
 | Bağlantı | Aç, QR kodu oluştur, kaydet |
+
+## 4. Yapay zekâ yönetimi
+
+### Mevcut özellikler ve genişletilecek kapsam
+
+- [ ] **Tüm AI servislerinin kullanım limitleri** — Codex, Antigravity ve Grok için gerçek kota verisi doğrulandı. Claude bağlantılarının doğrulamasını tamamla ve kota verisi sunan diğer servislere kapsamı genişlet. Alınamayan veriyi sıfır gösterme.
+- [ ] **Günlük, haftalık ve oturum bazlı kotalar** — Günlük, haftalık ve beş saatlik dönemler kodda tanımlı. Servisin sunduğu oturum kotasını ayrıca göster. Sabit süreli bir dönemi otomatik olarak oturum sayma.
+- [ ] **Kota yenilenme geri sayımı** — Panelde mevcut yenilenme tarihinin ve saatinin yanında kalan süreyi göster.
+- [ ] **Kota azaldığında bildirim** — Mevcut limit doldu uyarısına ek olarak kota tükenmeden önce haber ver.
+- [ ] **Kota yenilendiğinde bildirim** — Bildirim kodu ve ayarı mevcut. Gerçek yenilenme olayının macOS Bildirim Merkezi’ne teslimini uçtan uca doğrula.
+
+### Yeni özellikler
+
+- [ ] **Kullanım geçmişi ve istatistikleri** — Servis, hesap ve dönem bazında kota değişimini göster. İstem ve yanıt içeriklerini kaydetme.
+- [ ] **AI abonelik ve maliyet takibi** — Abonelik ücretlerini ve kullanıma bağlı harcamaları ayrı göster.
+- [ ] **Servis kesintilerini izleme** — Sağlayıcının duyurduğu kesintileri yerel bağlantı sorunlarından ayır.
+- [ ] **Tahmini kota tükenme zamanı** — Yeterli ölçüm varsa kullanım hızına göre kalan sürenin tahminini göster. Tahmini, servisin bildirdiği yenilenme zamanından ayrı tut.
+
+### Öneri — Sanal AI ofisi
+
+Her aktif ajan oturumunu ofiste ayrı bir masada göster. Çalışan ajan masasında çalışsın, izin bekleyenin üzerinde bir işaret belirsin. Görev bitince veya hata oluşunca durum değişsin. Aynı servisin eşzamanlı oturumları ayrı görünsün.
+
+Mevcut görev olaylarını kullan. Proje bilgisi yoksa isim uydurma. İstemleri ve yanıtları gösterme. Ofis görünmediğinde animasyonları durdur.
