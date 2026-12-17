@@ -1,18 +1,19 @@
 import AppKit
 import GlintCore
-import UserNotifications
 
 @MainActor
-final class Services: NSObject, UNUserNotificationCenterDelegate {
+final class Services: NSObject {
     private let defaults = UserDefaults.standard
     private let worker = DispatchQueue(label: "com.cetinhasan.Glint.limits", qos: .utility, attributes: .concurrent)
     private var quotaSchedules: [Assistant: QuotaSchedule] = [:]
     private var history: [Assistant: LimitHistory] = [:]
+    private var lowQuotaHistory: [Assistant: LowQuotaHistory] = [:]
     private var timers: [Assistant: Timer] = [:]
     private var running = false
     private var notificationCheck: Task<Void, Never>?
     private var waitingForNotificationPermission: Set<Assistant> = []
     private var notificationPreferenceChange = UUID()
+    private var lowQuotaPreferenceChange = UUID()
     private var notificationSessions: [Assistant: UUID] = [:]
     private var expiredClaudeDesktop: Date?
     private(set) var detected: [Assistant] = []
@@ -61,6 +62,7 @@ final class Services: NSObject, UNUserNotificationCenterDelegate {
     }
 
     var alerts: Bool { defaults.bool(forKey: "quotaNotifications") }
+    var lowQuotaAlerts: Bool { defaults.bool(forKey: "lowQuotaNotifications") }
     private(set) var access = GlintNotifications.Access.undecided
     var allowed: Bool { access.permitted }
     private var notificationsActive: Bool { alerts && allowed }
@@ -68,7 +70,7 @@ final class Services: NSObject, UNUserNotificationCenterDelegate {
 
     func start() {
         running = true
-        UNUserNotificationCenter.current().delegate = self
+        GlintNotifications.startPresentation()
         NotificationCenter.default.addObserver(self, selector: #selector(applicationDidBecomeActive(_:)),
                                                name: NSApplication.didBecomeActiveNotification, object: nil)
         scan()
@@ -214,6 +216,7 @@ final class Services: NSObject, UNUserNotificationCenterDelegate {
         }
         readings[service] = nil
         history[service] = nil
+        lowQuotaHistory[service] = nil
         quotaSchedules[service] = nil
         timers.removeValue(forKey: service)?.invalidate()
         waitingForNotificationPermission.remove(service)
@@ -249,12 +252,19 @@ final class Services: NSObject, UNUserNotificationCenterDelegate {
         guard alerts != on else { return }
         notificationPreferenceChange = UUID()
         defaults.set(on, forKey: "quotaNotifications")
-        if on { history.removeAll() }
+        if on { history.removeAll() } else { waitingForNotificationPermission.removeAll() }
         schedule()
         changed?()
         if notificationsActive {
             for service in groups { refresh(service, force: true) }
         }
+    }
+
+    func setLowQuotaAlerts(_ on: Bool) {
+        guard lowQuotaAlerts != on else { return }
+        lowQuotaPreferenceChange = UUID()
+        defaults.set(on, forKey: "lowQuotaNotifications")
+        changed?()
     }
 
     func checkNotificationAuthorization() {
@@ -398,13 +408,22 @@ final class Services: NSObject, UNUserNotificationCenterDelegate {
         guard running, groups.contains(service), ServicePrivacy.permits(service) else { return }
         let now = Date()
         let current = reading.map { !$0.current(at: now).isEmpty } ?? false
+        let account: Int? = switch service {
+        case .grok: grokDesktopAccount
+        case .claude: desktopAccount
+        default: nil
+        }
+        if account != nil || lowQuotaHistory[service] != nil {
+            lowQuotaHistory[service, default: LowQuotaHistory()].updateAccount(account)
+        }
         if let reading { readings[service] = reading }
         if let reading, current {
             failed.remove(service)
-            let accountConfirmed = (service == .grok && grokDesktopAccount != nil) ||
-                (service == .claude && desktopAccount != nil)
-            let events = history[service, default: LimitHistory()].observe(reading, at: now,
-                                                                           accountConfirmed: accountConfirmed)
+            var events = history[service, default: LimitHistory()].observe(reading, at: now,
+                                                                           accountConfirmed: account != nil)
+            let low = lowQuotaHistory[service]?.observe(reading, at: now,
+                                                       enabled: notificationsActive && lowQuotaAlerts) ?? []
+            events += low.map { ($0, .lowQuota) }
             notify(service, events, from: reading)
         } else { failed.insert(service) }
         schedule()
@@ -489,33 +508,23 @@ final class Services: NSObject, UNUserNotificationCenterDelegate {
         let session = notificationSessions[service] ?? UUID()
         notificationSessions[service] = session
         let preference = notificationPreferenceChange
+        let lowPreference = lowQuotaPreferenceChange
         Task { [weak self] in
-            let center = UNUserNotificationCenter.current()
-            let status = await center.notificationSettings().authorizationStatus
-            guard let self, self.notificationSessions[service] == session else { return }
-            guard status == .authorized || status == .provisional else {
-                self.checkNotificationAuthorization()
-                return
-            }
-            for (limit, event) in events {
-                guard self.notificationsActive, self.notificationPreferenceChange == preference,
-                      self.notificationSessions[service] == session, self.permitsQuota(service) else { return }
+            let accepted = await GlintNotifications.deliver(service, events: events) { limit, event in
+                guard let self, self.notificationsActive, self.notificationPreferenceChange == preference,
+                      self.notificationSessions[service] == session, self.permitsQuota(service) else { return false }
                 let now = Date()
                 guard reading.current(at: now).contains(limit),
-                      self.readings[service]?.current(at: now).contains(limit) == true else { continue }
-                let content = UNMutableNotificationContent()
-                content.title = service.groupName + " · " + limit.title
-                content.body = GlintNotifications.message(event, percent: limit.percent)
-                content.sound = .default
-                let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-                do { try await center.add(request) }
-                catch { self.checkNotificationAuthorization() }
+                      let latest = self.readings[service]?.current(at: now).first(where: { $0.id == limit.id })
+                else { return false }
+                if event == .lowQuota {
+                    return self.lowQuotaAlerts && self.lowQuotaPreferenceChange == lowPreference &&
+                        latest.reset == limit.reset && latest.remaining > 0 &&
+                        latest.remaining < Double(LowQuotaHistory.threshold)
+                }
+                return latest == limit
             }
+            if !accepted { self?.checkNotificationAuthorization() }
         }
-    }
-
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
     }
 }

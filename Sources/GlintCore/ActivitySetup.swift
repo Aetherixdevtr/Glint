@@ -24,7 +24,7 @@ public enum ActivitySetup: Equatable, Sendable {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let connection = ProviderConnection.activity(service)
         guard ServicePrivacy.permitsActivity(service), !request.isCancelled,
-              let executable = Bundle.main.executableURL else { return .unknown }
+              let executable = ProviderConnection.hookExecutable else { return .unknown }
         do {
             guard try connection.installed(home: home, executable: executable) else { return .missing }
         } catch { return .unreadable }

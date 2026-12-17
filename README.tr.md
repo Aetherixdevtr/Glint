@@ -6,6 +6,8 @@
 
 Glint, Mac ekranının üst kenarında yapay zekâ servislerinin **kalan kullanım hakkını, yenilenme saatlerini ve arka plandaki görevleri** gösterir. Fiziksel çentiği olmayan Mac’lerde ve harici ekranlarda da çalışır.
 
+> v0.2 geliştirme aşamasında. Aşağıdaki DMG v0.1.0 içindir. Yeni sürüm için [yerel derleme ve Homebrew planına](docs/packaging.md) bak.
+
 **[Mac için Glint 0.1.0 indir](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Sürüm notları](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.1.0)
 
 macOS 14 ve üzeri · Apple Silicon ve Intel · Türkçe arayüz · Görsellerde örnek veriler kullanıldı.
@@ -39,12 +41,12 @@ Terminal’de şu komutları çalıştır.
 ```sh
 git clone https://github.com/Aetherixdevtr/Glint.git
 cd Glint
-./script/build_and_run.sh --install
+./install.sh
 ```
 
-İstersen [kaynak kodu ZIP olarak indir](https://github.com/Aetherixdevtr/Glint/archive/refs/heads/main.zip). Arşivi aç, çıkardığın klasörde Terminal’i başlat ve `bash script/build_and_run.sh --install` komutunu çalıştır.
+İstersen [kaynak kodu ZIP olarak indir](https://github.com/Aetherixdevtr/Glint/archive/refs/heads/main.zip). Arşivi aç, çıkardığın klasörde Terminal’i başlat ve `bash install.sh` komutunu çalıştır.
 
-Betik uygulamayı derler, yerel olarak imzalar ve `~/Applications/Glint.app` konumundan açar. Ücretli Apple geliştirici hesabı gerekmez. Glint’in simgesi **ekranın üst ortasında** görünür. Dock’ta simge bulunmaz. Aynı konumda Glint varsa kurulum durur.
+Betik uygulamayı derler ve yerel olarak imzalar. Kurulumdan sonra `~/Applications/Glint.app` dosyasını aç. Ücretli Apple geliştirici hesabı gerekmez. Glint’in simgesi **ekranın üst ortasında** görünür. Dock’ta simge bulunmaz. Aynı konumda Glint varsa kurulum durur.
 
 ## İlk kullanım
 

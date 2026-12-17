@@ -6,8 +6,12 @@ final class DashboardView: NSView {
     private var metrics: PanelMetrics
     private let tray: ServiceTray
     var resized: (() -> Void)?
+    var selectionChanged: (() -> Void)?
+    private var isVisible: Bool {
+        window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor
+    }
     private var motion: Bool {
-        window?.occlusionState.contains(.visible) == true
+        isVisible
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             && !ProcessInfo.processInfo.isLowPowerModeEnabled
     }
@@ -75,23 +79,90 @@ final class DashboardView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        timer?.invalidate()
+        stopTimer()
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
         center.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
         center.removeObserver(self, name: .NSProcessInfoPowerStateDidChange, object: nil)
+        center.removeObserver(self, name: .NSSystemClockDidChange, object: nil)
         workspace.removeObserver(self, name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        workspace.removeObserver(self, name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.removeObserver(self, name: NSWorkspace.didWakeNotification, object: nil)
         guard let window else {
             updateMotion()
             return
         }
-        center.addObserver(self, selector: #selector(updateMotion),
+        center.addObserver(self, selector: #selector(visibilityChanged),
                            name: NSWindow.didChangeOcclusionStateNotification, object: window)
         center.addObserver(self, selector: #selector(updateMotion), name: .NSProcessInfoPowerStateDidChange, object: nil)
+        center.addObserver(self, selector: #selector(refreshCountdown), name: .NSSystemClockDidChange, object: nil)
         workspace.addObserver(self, selector: #selector(updateMotion),
                               name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.update() }
+        workspace.addObserver(self, selector: #selector(willSleep),
+                              name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(refreshCountdown),
+                              name: NSWorkspace.didWakeNotification, object: nil)
+        update(force: true)
+    }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        visibilityChanged()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        visibilityChanged()
+    }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func scheduleCountdownTimer(at now: Date, reading: Reading?) {
+        let boundary = reading.flatMap { value in
+            [value.freshUntil, value.time.addingTimeInterval(900)].filter { $0 > now }.min()
+        }
+        let countdown = QuotaCountdown.nextUpdate(for: lastRows.compactMap(\.reset), at: now)
+        guard isVisible, let next = [boundary, countdown].compactMap({ $0 }).min() else {
+            stopTimer()
+            return
+        }
+        if let timer, timer.isValid, abs(timer.fireDate.timeIntervalSince(next)) < 0.01 { return }
+        stopTimer()
+        let nextTimer = Timer(fire: next, interval: 0, repeats: false) { [weak self] fired in
+            let id = ObjectIdentifier(fired)
+            MainActor.assumeIsolated { self?.countdownFired(id) }
+        }
+        nextTimer.tolerance = min(1, max(0, next.timeIntervalSince(now)) * 0.05)
+        RunLoop.main.add(nextTimer, forMode: .common)
+        timer = nextTimer
+    }
+
+    private func countdownFired(_ id: ObjectIdentifier) {
+        guard let timer, ObjectIdentifier(timer) == id else { return }
+        self.timer = nil
+        update()
+    }
+
+    @objc private func visibilityChanged() {
+        updateMotion()
+        if isVisible {
+            update()
+        } else {
+            stopTimer()
+        }
+    }
+
+    @objc private func willSleep() {
+        stopTimer()
+    }
+
+    @objc private func refreshCountdown() {
+        guard isVisible else {
+            stopTimer()
+            return
         }
         update(force: true)
     }
@@ -103,6 +174,7 @@ final class DashboardView: NSView {
     @objc private func select(_ sender: NSButton) {
         guard services.groups.indices.contains(sender.tag) else { return }
         selected = services.groups[sender.tag]
+        selectionChanged?()
         page = 0
         update(force: true)
         if let selected { services.refresh(selected, force: selected == .claude) }
@@ -133,7 +205,7 @@ final class DashboardView: NSView {
             button.setAccessibilityValue(assistant == selected ? "Seçili" : "")
             if selected == assistant { tray.select(button.frame, color: assistant.brand.tint, animate: motion) }
         }
-        let reading = selected.flatMap { services.readings[$0] }
+        let reading = selected.flatMap { ServicePrivacy.permits($0) ? services.readings[$0] : nil }
         let now = Date()
         let limits = ((selected == .antigravity || selected == .grok) ? reading?.lastKnown(at: now) : reading?.current(at: now)) ?? []
         if page * 2 >= limits.count { page = 0 }
@@ -157,6 +229,7 @@ final class DashboardView: NSView {
             lastRows = rows
             drawBars()
         }
+        scheduleCountdownTimer(at: now, reading: reading)
         needsDisplay = true
     }
 
@@ -174,15 +247,28 @@ final class DashboardView: NSView {
     }
 
     private func label(_ string: String, x: CGFloat, y: CGFloat, size: CGFloat,
-                       weight: NSFont.Weight = .regular, color: NSColor = .white, trailing: Bool = false) {
-        let attributes: [NSAttributedString.Key: Any] = [
+                       weight: NSFont.Weight = .regular, color: NSColor = .white,
+                       trailing: Bool = false, maxWidth: CGFloat? = nil) {
+        var attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color
         ]
-        let width = (string as NSString).size(withAttributes: attributes).width
-        (string as NSString).draw(at: NSPoint(x: trailing ? x - width : x, y: y), withAttributes: attributes)
+        let measured = (string as NSString).size(withAttributes: attributes)
+        if let maxWidth, ceil(measured.width) > maxWidth {
+            let width = max(0, maxWidth)
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byTruncatingTail
+            paragraph.alignment = trailing ? .right : .left
+            attributes[.paragraphStyle] = paragraph
+            let rect = NSRect(x: trailing ? x - width : x, y: y, width: width, height: ceil(measured.height))
+            (string as NSString).draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                                      attributes: attributes)
+            return
+        }
+        (string as NSString).draw(at: NSPoint(x: trailing ? x - measured.width : x, y: y), withAttributes: attributes)
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        let now = Date()
         let muted = NSColor(white: 0.76, alpha: 1)
         let x = metrics.inset, right = bounds.width - x
         guard let selected else {
@@ -215,16 +301,25 @@ final class DashboardView: NSView {
         }
         for (index, quota) in lastRows.enumerated() {
             let y = CGFloat(100 + index * 53)
-            label(quota.title, x: x, y: y, size: 13, weight: .medium)
             let value = "%\(quota.percent) kaldı"
+            let valueWidth = ceil((value as NSString).size(withAttributes: [
+                .font: NSFont.systemFont(ofSize: 13, weight: .semibold)
+            ]).width)
+            let titleMaxWidth = max(0, metrics.lineWidth - valueWidth - 8)
+            let titleWidth = ceil((quota.title as NSString).size(withAttributes: [
+                .font: NSFont.systemFont(ofSize: 13, weight: .medium)
+            ]).width)
+            label(quota.title, x: x, y: y, size: 13, weight: .medium, maxWidth: titleMaxWidth)
             label(value, x: right, y: y, size: 13, weight: .semibold, trailing: true)
-            if let reset = quota.reset {
-                let stamp = reset.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(Locale(identifier:"tr_TR")))
-                let titleWidth = (quota.title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium)]).width
-                if titleWidth + 166 < metrics.lineWidth {
-                    label(stamp, x: right - 86, y: y + 1, size: 11, color: muted, trailing: true)
+            if let reset = quota.reset, let resetText = QuotaCountdown.resetText(for: reset, at: now) {
+                let inlineWidth = ceil((resetText as NSString).size(withAttributes: [
+                    .font: NSFont.systemFont(ofSize: 11)
+                ]).width)
+                let inlineSpace = metrics.lineWidth - titleWidth - valueWidth - 16
+                if titleWidth <= titleMaxWidth && inlineWidth <= inlineSpace {
+                    label(resetText, x: right - valueWidth - 8, y: y + 1, size: 11, color: muted, trailing: true)
                 } else {
-                    label(stamp, x: x, y: y + 16, size: 10, color: muted)
+                    label(resetText, x: x, y: y + 16, size: 10, color: muted, maxWidth: metrics.lineWidth)
                 }
             }
         }
@@ -249,7 +344,7 @@ final class DashboardView: NSView {
         if selected == .antigravity || selected == .grok, let reading = services.readings[selected], !lastRows.isEmpty {
             let desktop = selected == .grok ? services.grokDesktopAccount != nil : services.antigravityReadingSource == .desktop
             let source = desktop ? "Desktop" : "CLI"
-            let stale = services.failed.contains(selected) || reading.current(at: Date()).isEmpty
+            let stale = services.failed.contains(selected) || reading.current(at: now).isEmpty
             let time = Calendar.current.isDateInToday(reading.time)
                 ? reading.time.formatted(date: .omitted, time: .shortened)
                 : reading.time.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(Locale(identifier: "tr_TR")))
@@ -257,7 +352,13 @@ final class DashboardView: NSView {
         }
         if selected == .grok && lastRows.isEmpty && ServicePrivacy.permits(selected) { status = "Güncel veri yok" }
         if services.busy.contains(selected) { status = "Yenileniyor…" }
-        label(status, x: x, y: metrics.footer + 16, size: 12, color: muted)
-        setAccessibilityLabel(([selected.groupName, status] + lastRows.map { "\($0.title) %\($0.percent)" }).joined(separator: ", "))
+        label(status, x: x, y: metrics.footer + 16, size: 12, color: muted, maxWidth: max(0, reload.frame.minX - x - 6))
+        let rowLabels = lastRows.map { quota in
+            if let reset = quota.reset, let countdown = QuotaCountdown.text(from: now, to: reset) {
+                return "\(quota.title) %\(quota.percent), \(countdown)"
+            }
+            return "\(quota.title) %\(quota.percent)"
+        }
+        setAccessibilityLabel(([selected.groupName, status] + rowLabels).joined(separator: ", "))
     }
 }

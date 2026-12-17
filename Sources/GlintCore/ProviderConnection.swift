@@ -20,8 +20,24 @@ public enum ProviderConnection: Equatable, Sendable {
         }
     }
 
+    /// Homebrew changes Cellar directories on upgrade. Only use the opt link
+    /// when it resolves to the running installation.
+    public static var hookExecutable: URL? {
+        guard let executable = Bundle.main.executableURL,
+              Bundle.main.infoDictionary?["GlintInstallChannel"] as? String == "homebrew" else {
+            return Bundle.main.executableURL
+        }
+        let actual = executable.resolvingSymlinksInPath()
+        for prefix in ["/opt/homebrew", "/usr/local"] {
+            let stable = URL(fileURLWithPath: prefix + "/opt/glint/Glint.app/Contents/MacOS/Glint")
+            if actual.path.hasPrefix(prefix + "/Cellar/glint/"),
+               stable.resolvingSymlinksInPath() == actual { return stable }
+        }
+        return nil
+    }
+
     public func apply(enabled: Bool) throws {
-        guard let executable = Bundle.main.executableURL else { throw Failure.unsupported }
+        guard let executable = ProviderConnection.hookExecutable else { throw Failure.unsupported }
         try apply(enabled: enabled, home: FileManager.default.homeDirectoryForCurrentUser, executable: executable)
     }
 
@@ -45,7 +61,7 @@ public enum ProviderConnection: Equatable, Sendable {
         return "'" + executable.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
-    public func activityCommand(executable: URL? = Bundle.main.executableURL) throws -> String {
+    public func activityCommand(executable: URL? = ProviderConnection.hookExecutable) throws -> String {
         guard case .activity(let service) = self, ActivityBridge.supports(service),
               let executable else { throw Failure.unsupported }
         return try Self.quoted(executable) + " --glint-activity " + service.rawValue

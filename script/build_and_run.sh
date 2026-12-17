@@ -1,47 +1,74 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+project_dir="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 mode="${1:-run}"
+usage() {
+  echo "Usage: $0 [--verify|--install|--stage <empty-directory>|--debug|--logs|--telemetry]" >&2
+  exit 2
+}
 case "$mode" in
-  run|--verify|--install|--package|--debug|--logs|--telemetry) ;;
-  *) echo "Usage: $0 [--verify|--install|--debug|--logs|--telemetry]" >&2; exit 2 ;;
+  --stage|--package) [[ "$#" -eq 2 ]] || usage ;;
+  run|--verify|--install|--debug|--logs|--telemetry) [[ "$#" -le 1 ]] || usage ;;
+  *) usage ;;
 esac
-config="${CONFIGURATION:-debug}"
-bundle="$PWD/dist/Glint.app"
+if [[ "$mode" == --install ]]; then exec "$project_dir/install.sh"; fi
+
+configuration="${CONFIGURATION:-debug}"
+bundle="$project_dir/dist/Glint.app"
 bundle_id="com.cetinhasan.Glint"
-if [[ "$mode" == --package ]]; then
-  # Only package_dmg.sh uses this path. Never register, launch or replace a live app.
-  config=release
-  bundle="${2:?Missing staging directory}/Glint.app"
-  mkdir "$bundle"
-  bundle_id="com.cetinhasan.Glint.macOS"
-elif [[ "$mode" == --install ]]; then
-  config=release
-  destination="$HOME/Applications/Glint.app"
-  if [[ -e "$destination" || -L "$destination" ]]; then
-    echo "Installation stopped. $destination already exists." >&2
-    exit 1
-  fi
-  mkdir -p "$HOME/Applications"
-  staging="$(mktemp -d "$HOME/Applications/.glint-install.XXXXXXXX")"
-  trap 'rm -rf "$staging"' EXIT
-  bundle="$staging/Glint.app"
-  bundle_id="com.cetinhasan.Glint.macOS"
+channel_plist=""
+case "$mode" in
+  --stage|--package)
+    configuration=release
+    [[ -d "$2" && ! -L "$2" ]] || { echo 'Staging requires an existing directory.' >&2; exit 1; }
+    stage="$(cd -- "$2" && pwd -P)"
+    shopt -s dotglob nullglob
+    stage_files=("$stage"/*)
+    shopt -u dotglob nullglob
+    [[ -z "${stage_files[0]+present}" ]] || { echo 'Staging directory must be empty.' >&2; exit 1; }
+    bundle="$stage/Glint.app"
+    bundle_id="com.cetinhasan.Glint.macOS"
+    ;;
+esac
+if [[ "$mode" == --stage ]]; then
+  channel="${GLINT_STAGE_CHANNEL:-source}"
+  case "$channel" in
+    source|homebrew) channel_plist="<key>GlintInstallChannel</key><string>$channel</string>" ;;
+    *) echo 'Invalid Glint installation channel.' >&2; exit 2 ;;
+  esac
 fi
+
+cd "$project_dir"
 binary="$bundle/Contents/MacOS/Glint"
-# Limit relaunches to this checkout's executable.
 find_glint() {
   ps -axo pid=,comm= | awk -v path="$binary" '$2 == path || substr($0, index($0, "/")) == path { print $1 }'
 }
-build_args=(-c "$config")
-if [[ "$mode" == --package ]]; then
-  build_args+=(--arch arm64 --arch x86_64)
-else
-  while read -r pid; do
-    if [[ -n "$pid" ]]; then kill "$pid"; fi
-  done < <(find_glint)
-fi
+build_args=(-c "$configuration")
+case "$mode" in
+  --stage)
+    architecture="$(uname -m)"
+    case "$architecture" in
+      arm64|x86_64) ;;
+      *) echo 'Unsupported Mac architecture.' >&2; exit 1 ;;
+    esac
+    build_args+=(--arch "$architecture" --force-resolved-versions)
+    ;;
+  --package) build_args+=(--arch arm64 --arch x86_64) ;;
+  *)
+    # Limit relaunches to this checkout's executable.
+    while read -r pid; do
+      if [[ -n "$pid" ]]; then kill "$pid"; fi
+    done < <(find_glint)
+    ;;
+esac
 swift build "${build_args[@]}" --product Glint
+if [[ "$mode" == --stage || "$mode" == --package ]]; then
+  mkdir "$bundle"
+  remove_partial_bundle() {
+    if [[ "$?" -ne 0 ]]; then rm -rf -- "$bundle"; fi
+  }
+  trap remove_partial_bundle EXIT
+fi
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 icon="$bundle/Contents/Resources/Glint.icns"
 catalog="$bundle/Contents/Resources/Assets.car"
@@ -66,7 +93,11 @@ fi
 install -m 644 LICENSE "$bundle/Contents/Resources/LICENSE"
 install -m 644 .build/checkouts/zstd/LICENSE "$bundle/Contents/Resources/LICENSE-zstd"
 install -m 755 "$(swift build "${build_args[@]}" --show-bin-path)/Glint" "$binary"
-if [[ "$mode" == --package ]]; then
+if [[ "$mode" == --stage ]]; then
+  strip -S -x "$binary"
+  [[ "$(lipo -archs "$binary")" == "$architecture" ]] ||
+    { echo "Expected a $architecture binary." >&2; exit 1; }
+elif [[ "$mode" == --package ]]; then
   strip -S -x "$binary"
   architectures=" $(lipo -archs "$binary") "
   [[ "$architectures" == *" arm64 "* && "$architectures" == *" x86_64 "* ]] ||
@@ -82,8 +113,9 @@ cat > "$bundle/Contents/Info.plist" <<PLIST
   <key>CFBundleIconName</key><string>Glint</string>
   <key>CFBundleName</key><string>Glint</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>0.2.0</string>
+  <key>CFBundleVersion</key><string>3</string>
+  $channel_plist
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -92,14 +124,7 @@ cat > "$bundle/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force --options runtime --sign - "$bundle"
 codesign --verify --strict "$bundle"
-if [[ "$mode" == --package ]]; then exit 0; fi
-if [[ "$mode" == --install ]]; then
-  [[ ! -e "$destination" && ! -L "$destination" ]]
-  mv -n "$bundle" "$destination"
-  [[ ! -e "$bundle" ]]
-  bundle="$destination"
-  binary="$bundle/Contents/MacOS/Glint"
-fi
+if [[ "$mode" == --stage || "$mode" == --package ]]; then exit 0; fi
 # In-place rebuilds can leave Launch Services showing the old placeholder.
 if [[ "$icon_changed" == true ]]; then
   touch "$bundle"
@@ -111,7 +136,7 @@ fi
 if [[ "$mode" == --debug ]]; then exec lldb -- "$binary"; fi
 /usr/bin/open -gn "$bundle"
 case "$mode" in
-  --verify|--install)
+  --verify)
     sleep 1
     pid="$(find_glint)"
     [[ -n "$pid" ]] || { echo "Glint did not launch" >&2; exit 1; }

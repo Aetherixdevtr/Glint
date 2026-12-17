@@ -2,9 +2,48 @@ import UserNotifications
 import Foundation
 import GlintCore
 
-enum GlintNotifications {
+final class GlintNotifications: NSObject, UNUserNotificationCenterDelegate {
+    @MainActor private static let presenter = GlintNotifications()
+
+    @MainActor static func startPresentation() {
+        UNUserNotificationCenter.current().delegate = presenter
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
     static func message(_ event: LimitEvent, percent: Int) -> String {
-        event == .exhausted ? "Kullanım limitin doldu." : "Kotan yenilendi. %\(percent) kullanım hakkın var."
+        switch event {
+        case .exhausted: "Kullanım limitin doldu."
+        case .renewed: "Kotan yenilendi. %\(percent) kullanım hakkın var."
+        case .lowQuota: "Kalan kotan %\(LowQuotaHistory.threshold)’nin altına düştü."
+        }
+    }
+
+    @MainActor static func deliver(_ service: Assistant, events: [(Limit, LimitEvent)],
+                                   isCurrent: (Limit, LimitEvent) -> Bool) async -> Bool {
+        guard await access().permitted else { return false }
+        let center = UNUserNotificationCenter.current()
+        var accepted = true
+        for (limit, event) in events {
+            guard isCurrent(limit, event) else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = service.groupName + " · " + limit.title
+            content.body = message(event, percent: limit.percent)
+            content.sound = .default
+            let id = UUID().uuidString
+            let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+            do {
+                try await center.add(request)
+                if !isCurrent(limit, event) {
+                    center.removePendingNotificationRequests(withIdentifiers: [id])
+                    center.removeDeliveredNotifications(withIdentifiers: [id])
+                }
+            } catch { accepted = false }
+        }
+        return accepted
     }
 
     enum Access: String {

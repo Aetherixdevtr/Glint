@@ -1,5 +1,6 @@
 import AppKit
 import GlintCore
+import GlintUpdates
 
 @MainActor
 private final class NotchPanel: NSPanel {
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let notch = NotchButton(frame: .zero)
     private let container = Container()
     private let services = Services()
+    private var updates: UpdateController?
     private var settings: SettingsWindow?
     private var lastFocused: Assistant?
     private var dashboard: DashboardView?
@@ -78,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         services.changed = { [weak self] in self?.synchronize() }
         activity.changed = { [weak self] in self?.synchronize() }
         services.start()
+        updates = UpdateController()
         for event in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
                       NSWorkspace.didWakeNotification] {
             workspace.addObserver(self, selector: #selector(rescan), name: event, object: nil)
@@ -161,6 +164,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if notch.glassPanel != services.glass { notch.glassPanel = services.glass }
         dashboard?.update()
+        updateVisibleServices()
+    }
+
+    private func updateVisibleServices() {
         services.visibleServices = [services.withLimit ? notch.displayed : nil, dashboard?.selected].compactMap { $0 }
     }
 
@@ -170,7 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } ?? false
         collapse()
         if settings == nil {
-            let window = SettingsWindow(services: services)
+            guard let updates else { return }
+            let window = SettingsWindow(services: services, updates: updates)
             window.taskStatus = { [weak self] service in self?.activity.status(for: service) }
             window.onActivityChange = { [weak self] in self?.synchronize() }
             window.onContent = { [weak self] in self?.updateFocus() }
@@ -194,6 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let view = DashboardView(selected: notch.displayed, services: services)
+        view.selectionChanged = { [weak self] in self?.updateVisibleServices() }
         view.resized = { [weak self] in self?.placeNotch() }
         view.options.target = self
         view.options.action = #selector(openSettings)

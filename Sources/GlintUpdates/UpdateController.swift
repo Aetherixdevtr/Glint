@@ -1,0 +1,137 @@
+import Foundation
+
+struct ReleaseVersion: Comparable, Sendable, CustomStringConvertible {
+    let major: Int, minor: Int, patch: Int
+
+    init?(_ value: String) {
+        let fields = value.split(separator: ".", omittingEmptySubsequences: false)
+        guard fields.count == 3, let a = Int(fields[0]), let b = Int(fields[1]), let c = Int(fields[2]),
+              a >= 0, b >= 0, c >= 0, value == "\(a).\(b).\(c)" else { return nil }
+        (major, minor, patch) = (a,b,c)
+    }
+
+    var description: String { "\(major).\(minor).\(patch)" }
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
+    }
+}
+
+struct GitHubRelease: Decodable, Sendable {
+    let tag_name: String
+    let draft: Bool
+    let prerelease: Bool
+
+    var version: ReleaseVersion? {
+        guard !draft, !prerelease, tag_name.first == "v" else { return nil }
+        return ReleaseVersion(String(tag_name.dropFirst()))
+    }
+
+    static func latest() async throws -> ReleaseVersion {
+        let url = URL(string: "https://api.github.com/repos/Aetherixdevtr/Glint/releases/latest")!
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = 25
+        config.httpShouldSetCookies = false
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url)
+        request.setValue("Glint-macOS", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await session.data(for: request)
+        guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200,
+              let version = try JSONDecoder().decode(Self.self, from: data).version else {
+            throw URLError(.badServerResponse)
+        }
+        return version
+    }
+}
+
+@MainActor
+public final class UpdateController {
+    public let version: String
+    public private(set) var status = "Henüz denetlenmedi."
+    public private(set) var busy = false
+    public private(set) var installed = false
+    public var changed: (() -> Void)?
+    private var offered: ReleaseVersion?
+    private let defaults: UserDefaults
+    private var schedule: Task<Void, Never>?
+    private let installation: Installation?
+    public var channel: String { installation?.title ?? "Yönetilmeyen kurulum" }
+    public var canInstall: Bool { offered != nil && installation?.supportsUpgrade == true && !installed && !busy }
+    public var notes: URL? {
+        guard let offered else { return nil }
+        return URL(string: "https://github.com/Aetherixdevtr/Glint/releases/tag/v\(offered)")
+    }
+
+    public init() {
+        let bundle = Bundle.main
+        version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Geliştirme"
+        installation = Installation.detect(bundle)
+        defaults = .standard
+        scheduleCheck()
+    }
+
+    public var automaticChecks: Bool {
+        get { defaults.bool(forKey: "checkGlintUpdates") }
+        set {
+            defaults.set(newValue, forKey: "checkGlintUpdates")
+            scheduleCheck()
+        }
+    }
+
+    private func scheduleCheck() {
+        schedule?.cancel()
+        guard automaticChecks, !installed else { return }
+        let last = defaults.object(forKey: "lastGlintUpdateCheck") as? Date ?? .distantPast
+        let delay = min(86400, max(0, last.timeIntervalSinceNow + 86400))
+        schedule = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            self?.check()
+        }
+    }
+
+    public func check() {
+        guard !busy, !installed, let current = ReleaseVersion(version) else { return }
+        defaults.set(Date(), forKey: "lastGlintUpdateCheck")
+        scheduleCheck()
+        busy = true
+        status = "GitHub sürümleri denetleniyor…"
+        changed?()
+        Task {
+            do {
+                let newest = try await GitHubRelease.latest()
+                offered = newest > current ? newest : nil
+                if offered != nil {
+                    status = "Glint \(newest) hazır." + (installation?.supportsUpgrade != true ? " Bu kurulumu elle güncelle." : "")
+                } else {
+                    status = "Daha yeni bir kararlı sürüm yok."
+                }
+            } catch {
+                offered = nil
+                status = "GitHub’a erişilemedi veya sürüm doğrulanamadı. Daha sonra tekrar dene."
+            }
+            busy = false
+            changed?()
+        }
+    }
+
+    public func install() {
+        guard canInstall, let installation, let offered else { return }
+        busy = true
+        schedule?.cancel()
+        status = "Güncelleniyor. Bu işlem birkaç dakika sürebilir."
+        changed?()
+        Task {
+            do {
+                try await installation.upgrade(to: offered)
+                installed = true
+                status = "Güncelleme kuruldu. Glint’ten çıkıp uygulamayı yeniden aç."
+            } catch {
+                status = error.localizedDescription
+                scheduleCheck()
+            }
+            busy = false
+            changed?()
+        }
+    }
+}

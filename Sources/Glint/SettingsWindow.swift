@@ -1,5 +1,6 @@
 import AppKit
 import GlintCore
+import GlintUpdates
 
 @MainActor
 private class Canvas: NSView {
@@ -45,6 +46,7 @@ private class Canvas: NSView {
 
 @MainActor
 final class SettingsWindow: NSWindow, NSWindowDelegate {
+    private let updates: UpdateController
     private let services: Services
     private let canvas = Canvas()
     private let preview = NotchButton(frame: CGRect(x: 175, y: 0, width: 192, height: 34))
@@ -57,6 +59,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     private let surface = NSColor(srgbRed: 0.155, green: 0.155, blue: 0.18, alpha: 1)
     private var permissionNote = ""
     private var previewEvent = LimitEvent.renewed
+    private let previewEvents: [LimitEvent] = [.exhausted, .renewed, .lowQuota]
     private weak var previewMessage: NSTextField?
     var taskStatus: ((Assistant) -> (received: Bool, activity: Activity)?)?
     private var taskButtons: [Assistant: SettingsButton] = [:]
@@ -75,11 +78,15 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     var onEffect: ((NotchEffect) -> Void)?
     var onClose: (() -> Void)?
 
-    init(services: Services) {
+    init(services: Services, updates: UpdateController) {
+        self.updates = updates
         self.services = services
         super.init(contentRect: CGRect(x: 0, y: 0, width: 600, height: 536),
                    styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                    backing: .buffered, defer: false)
+        updates.changed = { [weak self] in
+            if self?.sectionIndex == 4 { self?.reload() }
+        }
         isReleasedWhenClosed = false
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
@@ -172,27 +179,72 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         let quit = button(bar, "", "power", CGRect(x: 555, y: 7, width: 28, height: 26), #selector(quitApp))
         quit.toolTip = "Glint’ten çık · Sürüm " + version
         quit.setAccessibilityLabel("Glint’ten çık")
-        let names = ["Görünüm", "Servisler", "Bildirimler", "Görevler"]
-        let icons = ["slider.horizontal.3", "square.stack.3d.up", "bell", "waveform.path.ecg"]
+        let names = ["Görünüm", "Servisler", "Bildirimler", "Görevler", "Güncelleme"]
+        let icons = ["slider.horizontal.3", "square.stack.3d.up", "bell", "waveform.path.ecg", "arrow.down.circle"]
         bar.rule(81)
         for i in names.indices {
             let active = sectionIndex == i
-            let x = CGFloat(34 + i * 136)
-            let item = button(bar, names[i], icons[i], CGRect(x: x, y: 41, width: 124, height: 34),
+            let x = CGFloat(10 + i * 116)
+            let item = button(bar, names[i], icons[i], CGRect(x: x, y: 41, width: 116, height: 34),
                               #selector(changeTab(_:)), tag: i)
             item.font = .systemFont(ofSize: 13, weight: active ? .semibold : .medium)
             item.contentTintColor = active ? accent : muted
             item.setAccessibilityValue(active ? "Seçili" : "")
-            if active { bar.box(x + 13, 80, 98, 2, color: accent, radius: 1) }
+            if active { bar.box(x + 9, 80, 98, 2, color: accent, radius: 1) }
         }
         let page = canvas.box(29, 104, 542, 416, color: .clear, radius: 0)
-        let headings = ["Çentik görünümü", "Kota takibi", "Bildirimler", "Görev takibi"]
+        let headings = ["Çentik görünümü", "Kota takibi", "Bildirimler", "Görev takibi", "Güncellemeler"]
         page.text(headings[sectionIndex], 0, 0, 21, .semibold)
         switch sectionIndex {
         case 0: appearancePage(page)
         case 1: servicePage(page)
         case 2: notificationPage(page)
-        default: tasksPage(page)
+        case 3: tasksPage(page)
+        default: updatesPage(page)
+        }
+    }
+
+    private func updatesPage(_ page: Canvas) {
+        page.text("Glint " + updates.version + " · " + updates.channel, 0, 34, 13, .regular, muted)
+        let check = headerAction(page, "Güncellemeleri denetle", "arrow.clockwise", #selector(checkUpdates))
+        check.isEnabled = !updates.busy && !updates.installed
+        page.rule(65)
+        page.text("Her gün otomatik denetle", 0, 84, 13, .semibold)
+        page.text("GitHub’a bağlanır. Kurulum yalnızca sen onayladığında başlar.", 0, 107, 12, .regular, muted)
+        addSwitch(page, y: 86, on: updates.automaticChecks, action: #selector(changeUpdateChecks(_:)),
+                  name: "Her gün otomatik denetle")
+        page.rule(143)
+        let status = page.text(updates.status, 0, 166, 13, .medium)
+        status.maximumNumberOfLines = 3
+        status.lineBreakMode = .byWordWrapping
+        status.frame.size = CGSize(width: 536, height: 62)
+        if updates.notes != nil && !updates.installed {
+            let notes = button(page, "Sürüm notları", "arrow.up.right",
+                               CGRect(x: 0, y: 233, width: 130, height: 30), #selector(showRelease))
+            notes.contentTintColor = accent
+            if updates.canInstall {
+                let install = button(page, "Güncelle", "arrow.down.circle",
+                                     CGRect(x: 417, y: 233, width: 125, height: 30), #selector(confirmUpdate))
+                install.fill = surface
+                install.contentTintColor = .white
+            }
+        }
+    }
+
+    @objc private func changeUpdateChecks(_ sender: NSSwitch) { updates.automaticChecks = sender.state == .on }
+    @objc private func checkUpdates() { updates.check() }
+    @objc private func showRelease() {
+        if let url = updates.notes { NSWorkspace.shared.open(url) }
+    }
+
+    @objc private func confirmUpdate() {
+        let alert = NSAlert()
+        alert.messageText = "Glint güncellensin mi?"
+        alert.informativeText = updates.channel + " üzerinden indirme ve derleme birkaç dakika sürebilir. İşlem bitene kadar Glint’i açık tut."
+        alert.addButton(withTitle: "Şimdi güncelle")
+        alert.addButton(withTitle: "Daha sonra")
+        alert.beginSheetModal(for: self) { [weak self] result in
+            if result == .alertFirstButtonReturn { self?.updates.install() }
         }
     }
 
@@ -291,7 +343,8 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         preview.updateMotion()
     }
 
-    private func addSwitch(_ parent: Canvas, y: CGFloat, on: Bool, action: Selector, name: String, tag: Int = 0) {
+    private func addSwitch(_ parent: Canvas, y: CGFloat, on: Bool, action: Selector, name: String,
+                           tag: Int = 0, enabled: Bool = true) {
         let control = NSSwitch()
         control.controlSize = .small
         control.sizeToFit()
@@ -300,6 +353,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         control.tag = tag
         control.target = self
         control.action = action
+        control.isEnabled = enabled
         control.setAccessibilityLabel(name)
         parent.addSubview(control)
     }
@@ -388,7 +442,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     private func notificationPage(_ page: Canvas) {
         let access = services.access
         lastAccess = access
-        page.text("Kotan dolduğunda veya yenilendiğinde haber al.", 0, 32, 12, .regular, muted)
+        page.text("Kota değişiklikleri için macOS bildirimleri al.", 0, 32, 12, .regular, muted)
         let test = headerAction(page, sendingTest ? "Gönderiliyor…" : "Test gönder",
                                 "paperplane", #selector(sendTestNotification))
         test.isEnabled = !sendingTest && !requestingPermission
@@ -402,8 +456,16 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         page.text(detail, 36, 98, 12, .regular, muted)
         addSwitch(page, y: 83, on: services.alerts, action: #selector(toggleAlerts(_:)), name: "Kota bildirimleri")
         page.rule(127)
-        page.symbol("lock.shield", in: CGRect(x: 0, y: 142, width: 24, height: 24), size: 15, color: muted)
-        page.text("macOS bildirim izni", 36, 146, 13, .medium)
+        page.symbol("gauge.with.dots.needle.33percent", in: CGRect(x: 0, y: 143, width: 24, height: 24),
+                    size: 15, color: accent)
+        page.text("Düşük kota uyarısı", 36, 136, 13, .medium)
+        let lowDetail = "Kota %\(LowQuotaHistory.threshold)’nin altına düşünce uyarır. Claude Desktop ve Grok Desktop."
+        page.text(lowDetail, 36, 157, 12, .regular, muted)
+        addSwitch(page, y: 143, on: services.lowQuotaAlerts, action: #selector(toggleLowQuotaAlerts(_:)),
+                  name: "Düşük kota uyarısı", enabled: services.alerts)
+        page.rule(182)
+        page.symbol("lock.shield", in: CGRect(x: 0, y: 194, width: 24, height: 24), size: 15, color: muted)
+        page.text("macOS bildirim izni", 36, 198, 13, .medium)
         let request = access == .undecided || access == .unavailable
         let title = switch access {
         case .undecided: requestingPermission ? "Bekleniyor…" : "İzin ver"
@@ -413,23 +475,23 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         case .allowed: "İzin verildi"
         }
         let permission = button(page, title, request ? "arrow.up.circle" : "chevron.right",
-                                CGRect(x: 405, y: 142, width: 137, height: 25),
+                                CGRect(x: 405, y: 194, width: 137, height: 25),
                                 request ? #selector(requestNotificationAccess) : #selector(openNotifications))
         permission.imagePosition = .imageTrailing
         permission.alignment = .right
         permission.contentTintColor = access == .allowed ? NSColor.systemMint : accent
         permission.toolTip = access.description
         permission.isEnabled = !requestingPermission && !sendingTest
-        page.rule(181)
-        page.text("Önizleme", 0, 204, 13, .semibold)
-        let events = NSSegmentedControl(labels: ["Limit doldu", "Kota yenilendi"], trackingMode: .selectOne,
+        page.rule(231)
+        page.text("Önizleme", 0, 250, 13, .semibold)
+        let events = NSSegmentedControl(labels: ["Limit doldu", "Kota yenilendi", "Düşük kota"], trackingMode: .selectOne,
                                         target: self, action: #selector(changePreviewEvent(_:)))
         events.controlSize = .small
-        events.selectedSegment = previewEvent == .renewed ? 1 : 0
-        events.frame = CGRect(x: 342, y: 199, width: 200, height: 26)
+        events.selectedSegment = previewEvents.firstIndex(of: previewEvent) ?? 0
+        events.frame = CGRect(x: 242, y: 245, width: 300, height: 26)
         events.setAccessibilityLabel("Bildirim örneği")
         page.addSubview(events)
-        let scene = NotificationPreview(frame: CGRect(x: 0, y: 239, width: 542, height: 132))
+        let scene = NotificationPreview(frame: CGRect(x: 0, y: 278, width: 542, height: 93))
         scene.wantsLayer = true
         scene.layer?.cornerRadius = 12
         scene.layer?.cornerCurve = .continuous
@@ -437,7 +499,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         page.addSubview(scene)
         let overlay = Canvas(frame: scene.bounds)
         scene.addSubview(overlay)
-        let banner = overlay.box(86, 32, 370, 68, color: surface, radius: 15)
+        let banner = overlay.box(86, 12, 370, 68, color: surface, radius: 15)
         let icon = NSImageView(frame: CGRect(x: 10, y: 12, width: 44, height: 44))
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown
@@ -453,7 +515,8 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     }
 
     @objc private func changePreviewEvent(_ sender: NSSegmentedControl) {
-        previewEvent = sender.selectedSegment == 0 ? .exhausted : .renewed
+        guard previewEvents.indices.contains(sender.selectedSegment) else { return }
+        previewEvent = previewEvents[sender.selectedSegment]
         previewMessage?.stringValue = GlintNotifications.message(previewEvent, percent: 100)
         previewMessage?.sizeToFit()
     }
@@ -559,7 +622,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         sheet.addButton(withTitle: "Şimdi değil").keyEquivalent = "\u{1b}"
         sheet.beginSheetModal(for: self) { [weak self] response in
             guard let self else { return }
-            if response == .alertThirdButtonReturn, let path = Bundle.main.executableURL?.path {
+            if response == .alertThirdButtonReturn, let path = ProviderConnection.hookExecutable?.path {
                 let command = "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "' --claude-status"
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(command, forType: .string)
@@ -976,6 +1039,10 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     @objc private func toggleAlerts(_ sender: NSSwitch) {
         permissionNote = ""
         services.setAlerts(sender.state == .on)
+        reload()
+    }
+    @objc private func toggleLowQuotaAlerts(_ sender: NSSwitch) {
+        services.setLowQuotaAlerts(sender.state == .on)
         reload()
     }
     @objc private func scan() { services.scan(); reload() }

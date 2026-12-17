@@ -9,7 +9,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "GlintCore", dependencies: [.product(name: "libzstd", package: "zstd")]),
-        .executableTarget(name: "Glint", dependencies: ["GlintCore"]),
+        .target(name: "GlintUpdates"),
+        .executableTarget(name: "Glint", dependencies: ["GlintCore", "GlintUpdates"]),
+        .testTarget(name: "GlintUpdatesTests", dependencies: ["GlintUpdates"]),
         .testTarget(name: "GlintCoreTests", dependencies: ["GlintCore"])
     ]
 )

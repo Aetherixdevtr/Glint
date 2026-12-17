@@ -15,6 +15,8 @@ Glint puts **remaining AI usage, reset times and agent activity** at the top of 
 
 If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
 
+> v0.2 is under development. The DMG below is for v0.1.0. See the [source and Homebrew distribution plan](docs/packaging.md).
+
 **[Download Glint 0.1.0 for Mac](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.1.0)
 
 macOS 14+ · Apple Silicon and Intel · Turkish interface · Screenshots use sample data.
@@ -46,12 +48,12 @@ The app targets macOS 14 or later. Building requires a Mac that can run **Xcode 
 ```sh
 git clone https://github.com/Aetherixdevtr/Glint.git
 cd Glint
-./script/build_and_run.sh --install
+./install.sh
 ```
 
-You can also [download the source ZIP](https://github.com/Aetherixdevtr/Glint/archive/refs/heads/main.zip), extract it, open Terminal in the extracted folder and run `bash script/build_and_run.sh --install`.
+You can also [download the source ZIP](https://github.com/Aetherixdevtr/Glint/archive/refs/heads/main.zip), extract it, open Terminal in the extracted folder and run `bash install.sh`.
 
-The script builds, locally signs and opens `~/Applications/Glint.app`. No paid Apple Developer account is required. Look at the **top center of the screen**. Glint runs without a Dock icon. The installer stops if a copy already exists. See [updating or removing Glint](#updating-or-removing-glint).
+The script builds and signs the app locally. Open `~/Applications/Glint.app` after installation. No paid Apple Developer account is required. Look at the **top center of the screen**. Glint runs without a Dock icon. The installer stops if a copy already exists. See [updating or removing Glint](#updating-or-removing-glint).
 
 ### First launch
 
@@ -120,7 +122,7 @@ swift test -c release
 CONFIGURATION=release ./script/build_and_run.sh --verify
 ```
 
-Verification launches a development copy in `dist/Glint.app` with separate preferences and notification permission. Quit the installed copy first. Keep hooks pointed at the installation you intend to use. A local build uses ad hoc signing. See [packaging](docs/packaging.md) for the universal DMG, Developer ID signing and Homebrew release process.
+Verification launches a development copy in `dist/Glint.app` with separate preferences and notification permission. Quit the installed copy first. Keep hooks pointed at the installation you intend to use. A local build uses ad hoc signing. See [packaging](docs/packaging.md) for the two source distribution channels and legacy DMG workflow.
 
 [Diagnostics](docs/integrations.md#diagnostics) · [Distribution checks](docs/integrations.md#privacy-and-distribution)
 

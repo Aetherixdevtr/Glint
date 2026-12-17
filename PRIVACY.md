@@ -43,3 +43,7 @@ Glint tercihlerini ve servis izinlerini macOS ayarlarında tutar. Kota ve geçi�
 Test bildirimi yalnızca örnek bir yüzde içerir ve kotanı değiştirmez. Bildirim izni kapalıysa test isteği sekme açık kaldığı sürece bellekte bekler. İsteğe bağlı bildirimler servis adını, dönemi ve kalan kotayı gösterebilir. macOS teslim edilen bildirimleri kendi ayarlarına göre saklayabilir. Bildirimleri Glint’te kapatabilir, önizlemeleri macOS Bildirimler ayarlarından gizleyebilirsin.
 
 Durum satırı bağlantısını Servisler → Claude Code bağlantısı → Bağlantıyı kaldır ile silebilirsin. Kendi betiğine elle eklediysen yalnızca eklediğin Glint çağrısını kaldır. Glint’teki izni kapatmak Claude Code’un kendi ayarını değiştirmez.
+
+## v0.2 güncelleme denetimi
+
+Ayarlar → Güncellemeler bölümünden elle veya isteğe bağlı günlük denetim başlatılabilir. Glint, GitHub’ın herkese açık sürüm API’sine bağlanır. GitHub bağlantının IP adresini ve standart istek bilgilerini görebilir. Glint kota verisi, ajan olayları veya kullanıcı dosyaları göndermez. Son denetim zamanı ve otomatik denetim tercihi bu Mac’te saklanır. Kurulum kullanıcı onayı gerektirir. Homebrew, Git ve SwiftPM indirme sırasında kendi kaynaklarına bağlanabilir.

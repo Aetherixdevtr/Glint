@@ -49,7 +49,7 @@ public struct Reading: Codable, Sendable {
 }
 
 public enum LimitEvent: Equatable, Sendable {
-    case exhausted, renewed
+    case exhausted, renewed, lowQuota
 }
 
 public struct LimitHistory: Sendable {
