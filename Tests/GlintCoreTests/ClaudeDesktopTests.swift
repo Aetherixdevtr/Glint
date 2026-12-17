@@ -40,10 +40,12 @@ struct ClaudeDesktopTests {
 
     @Test func matchesOnlyTheQuotaResource() {
         let url = base + org + "/usage"
-        for key in [url, "1/0/" + url, "1/0/_dk_https://claude.ai https://claude.ai " + url] {
+        for key in [url, "1/0/" + url, "1/0/_dk_https://claude.ai https://claude.ai " + url,
+                    url + "?via=a&pace=b", "1/0/" + url + "?skip_spend=true"] {
             #expect(ClaudeDesktopCache.usageAccount(Data(key.utf8)) != nil)
         }
-        for key in [url + "?private", url + "/anything", base + "wrong/usage", "https://other.test/" + url,
+        for key in [url + "/anything", url + "/anything?via=a", url + "_other?via=a", url + "?next=" + url,
+                    base + "wrong/usage", "https://other.test/" + url,
                     base + org + "/chat_conversations", "http://claude.ai/api/organizations/" + org + "/usage"] {
             #expect(ClaudeDesktopCache.usageAccount(Data(key.utf8)) == nil)
         }
@@ -71,9 +73,9 @@ struct ClaudeDesktopTests {
 
     // Synthetic Chromium Simple Cache entry. The zstd fixture contains session 38%,
     // weekly_all 25% and a separate weekly_scoped 8% window that must be ignored.
-    private func fixture(account: String, date: Date?, digest: Bool) throws -> Data {
+    private func fixture(account: String, date: Date?, digest: Bool, query: String = "") throws -> Data {
         let body = try #require(Data(base64Encoded: "KLUv/QRYxQIAMkUSGICpOowGXtCWPOLis9lvIisCIUIOlEzcCG/wCDpbZwOFqikJTT9ivK8aAvqHbMeUTQ8CQDf1YzjzsFq5+zUaqUx2AvS2LKTaBQQQBYkrxsOYo64FFIX6R+0="))
-        let key = Data(("1/0/" + base + account + "/usage").utf8)
+        let key = Data(("1/0/" + base + account + "/usage" + query).utf8)
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.timeZone = TimeZone(secondsFromGMT: 0)
@@ -165,6 +167,25 @@ struct ClaudeDesktopTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
         #expect(await iterator.next() != nil)
         #expect(watcher.update())
+    }
+
+    @Test func prefersTheCurrentCacheDirectory() throws {
+        let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        let support = home.appendingPathComponent("Library/Application Support/Claude")
+        let legacy = support.appendingPathComponent("Cache/Cache_Data")
+        let current = support.appendingPathComponent("Cache.noindex/Cache_Data")
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(ClaudeDesktopCache.directory(in: home).path == legacy.path)
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        #expect(ClaudeDesktopCache.directory(in: home).path == legacy.path)
+        try FileManager.default.createDirectory(at: current, withIntermediateDirectories: true)
+        #expect(ClaudeDesktopCache.directory(in: home).path == current.path)
+
+        let now = Date()
+        try fixture(account: org, date: now, digest: false, query: "?via=a&pace=b")
+            .write(to: current.appendingPathComponent("ab12000000000000_0"))
+        let found = ClaudeDesktopCache.scan(ClaudeDesktopCache.directory(in: home), now: now, cancelled: { false })
+        #expect(found?.reading?.limits.count == 2)
     }
 
     @Test func boundedLocalCacheRead() throws {
