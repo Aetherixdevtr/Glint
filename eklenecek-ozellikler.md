@@ -81,9 +81,3 @@
 - [ ] **AI abonelik ve maliyet takibi** — Abonelik ücretlerini ve kullanıma bağlı harcamaları ayrı göster.
 - [ ] **Servis kesintilerini izleme** — Sağlayıcının duyurduğu kesintileri yerel bağlantı sorunlarından ayır.
 - [ ] **Tahmini kota tükenme zamanı** — Yeterli ölçüm varsa kullanım hızına göre kalan sürenin tahminini göster. Tahmini, servisin bildirdiği yenilenme zamanından ayrı tut.
-
-### Öneri — Sanal AI ofisi
-
-Her aktif ajan oturumunu ofiste ayrı bir masada göster. Çalışan ajan masasında çalışsın, izin bekleyenin üzerinde bir işaret belirsin. Görev bitince veya hata oluşunca durum değişsin. Aynı servisin eşzamanlı oturumları ayrı görünsün.
-
-Mevcut görev olaylarını kullan. Proje bilgisi yoksa isim uydurma. İstemleri ve yanıtları gösterme. Ofis görünmediğinde animasyonları durdur.
