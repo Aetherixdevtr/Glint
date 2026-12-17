@@ -31,3 +31,36 @@
 - [ ] **Pano geçmişi** — Daha önce kopyaladığın öğeleri gör ve istediğin öğeyi yeniden kullan.
 - [ ] **Pano geçmişinde arama** — Bir kelime veya metin parçası yazarak geçmişteki öğeleri bul.
 - [ ] **Çentikten sürükleyip bırakma** — Çentiği aç, pano geçmişinden bir öğe seç ve destekleyen uygulamaya sürükleyip bırak.
+
+## 3. Akıllı çentik
+
+### Dosyalar ve paylaşım
+
+- [ ] **Dosya rafı** — Dosyaları geçici olarak çentiğe bırak, başka bir uygulamaya geç ve dosyaları raftan sürükleyerek al.
+- [ ] **AirDrop** — Dosyayı çentiğe sürükle, AirDrop’u seç ve paylaşacağın cihazı belirle.
+- [ ] **Hızlı sıkıştırma** — Birden fazla dosyayı çentiğe bırak ve tek bir ZIP arşivi olarak al.
+- [ ] **Ekran görüntüsü** — Yeni ekran görüntüsünü çentikte önizle ve doğrudan istediğin uygulamaya sürükle.
+- [ ] **İndirme takibi** — İndirmelerin ilerlemesini izle ve tamamlanan dosyalara çentikten eriş.
+
+### Medya ve cihazlar
+
+- [ ] **Müzik kontrolü** — Albüm kapağını gör, ses düzeyini ayarla, oynatmayı duraklat veya sürdür ve parçalar arasında geçiş yap.
+- [ ] **Şarj animasyonu** — Güç adaptörü bağlandığında pil seviyesini ve şarj durumunu kısa bir animasyonla göster.
+- [ ] **Bluetooth bağlantıları** — AirPods gibi cihazların bağlantı durumunu ve sundukları pil seviyelerini göster.
+
+### Görevler ve zaman yönetimi
+
+- [ ] **AI görevleri** — Çalışan ajanları, izin taleplerini ve tamamlanan görevleri çentikten takip et.
+- [ ] **Hızlı not** — Çentiği açıp doğrudan not yaz.
+- [ ] **Canlı sayaç** — Çentikten kronometre, geri sayım veya Pomodoro başlat ve süreyi takip et.
+
+### İçeriğe göre işlemler
+
+- [ ] **Bağlama duyarlı çentik** — Çentiğe sürüklenen içeriğin türünü algıla ve ilgili işlemleri göster. İşlemi kullanıcı seçtiğinde başlat.
+
+| İçerik | Çentikte sunulan işlemler |
+| --- | --- |
+| Görsel | Biçimi dönüştür, sıkıştır, metni çıkar |
+| Dosya | Rafa bırak, paylaş, ZIP oluştur |
+| Metin | Kopyala, çevir, not oluştur |
+| Bağlantı | Aç, QR kodu oluştur, kaydet |
