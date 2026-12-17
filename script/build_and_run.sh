@@ -90,6 +90,11 @@ if [[ ! -s "$icon" || ! -s "$catalog" || Assets/Glint.png -nt "$catalog" || Asse
   [[ -s "$icon" && -s "$catalog" ]]
   icon_changed=true
 fi
+if [[ "$mode" == --stage && -f Assets/ReleaseKey.pub ]]; then
+  # Only embed a single Ed25519 public key. Never ship the key comment or a private file.
+  awk 'NR == 1 && $1 == "ssh-ed25519" && $2 ~ /^[A-Za-z0-9+\/]+$/ && length($2) == 68 {print $1, $2; ok=1}
+       END {if (!ok || NR != 1) exit 1}' Assets/ReleaseKey.pub > "$bundle/Contents/Resources/ReleaseKey.pub"
+fi
 install -m 644 LICENSE "$bundle/Contents/Resources/LICENSE"
 install -m 644 .build/checkouts/zstd/LICENSE "$bundle/Contents/Resources/LICENSE-zstd"
 install -m 755 "$(swift build "${build_args[@]}" --show-bin-path)/Glint" "$binary"

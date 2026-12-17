@@ -3,9 +3,10 @@ require "shellwords"
 class Glint < Formula
   desc "AI quota and agent activity for the macOS notch"
   homepage "https://github.com/Aetherixdevtr/Glint"
-  url "https://github.com/Aetherixdevtr/Glint/archive/refs/tags/v0.2.0.tar.gz"
-  # Replace with the SHA-256 of the published tag archive before publishing to homebrew-tap.
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  raise "Generate the release formula with script/render_formula.sh." # GLINT_TEMPLATE_ONLY
+  url "https://github.com/Aetherixdevtr/Glint.git",
+      tag: "v@GLINT_VERSION@",
+      revision: "@GLINT_REVISION@"
   license "MIT"
 
   depends_on macos: :sonoma

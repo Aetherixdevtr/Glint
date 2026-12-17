@@ -22,10 +22,7 @@ enum Installation: Sendable, Equatable {
     case brew(URL)
 
     var supportsUpgrade: Bool {
-        switch self {
-        case .source: return Self.releaseVerifier != nil
-        case .brew: return true
-        }
+        ReleaseSigner.installed(in: Bundle.main.bundleURL) != nil
     }
 
     var title: String {
@@ -58,7 +55,19 @@ enum Installation: Sendable, Equatable {
     }
 
     // No shell interpolation. Keep inherited service tokens and Git overrides out of child processes.
-    static func run(_ tool: String, _ args: [String], in folder: URL, failure: UpdateFailure) throws {
+    static func output(_ tool: String, _ args: [String], in folder: URL, failure: UpdateFailure) throws -> Data {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to: url, options: .withoutOverwriting)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try run(tool, args, in: folder, failure: failure, stdout: handle)
+        guard try handle.offset() <= 65_536 else { throw failure }
+        return try Data(contentsOf: url)
+    }
+
+    static func run(_ tool: String, _ args: [String], in folder: URL, failure: UpdateFailure,
+                    stdout: FileHandle = .nullDevice) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = args
@@ -69,10 +78,10 @@ enum Installation: Sendable, Equatable {
             "TMPDIR": FileManager.default.temporaryDirectory.path,
             "LANG": "en_US.UTF-8", "GIT_TERMINAL_PROMPT": "0",
             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
-            "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_INSTALL_CLEANUP": "1"
+            "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_INSTALL_CLEANUP": "1"
         ]
         process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
+        process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { throw failure }
         process.waitUntilExit()
@@ -82,16 +91,10 @@ enum Installation: Sendable, Equatable {
     func upgrade(to version: ReleaseVersion) async throws {
         try await Task.detached(priority: .utility) {
             guard Self.detect(.main) == self else { throw UpdateFailure.location }
-            switch self {
-            case .brew(let prefix):
-                try Self.run(prefix.appendingPathComponent("bin/brew").path,
-                             ["upgrade", "aetherixdevtr/tap/glint"], in: prefix, failure: .brew)
-                let app = prefix.appendingPathComponent("opt/glint/Glint.app")
-                try Self.validate(app, version: version, channel: "homebrew")
-            case .source(let destination):
-                guard let verify = Self.releaseVerifier else { throw UpdateFailure.trust }
-                try Self.sourceUpgrade(destination, version: version, verify: verify)
-            }
+            guard let signer = ReleaseSigner.installed(in: Bundle.main.bundleURL),
+                  let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+                  let current = ReleaseVersion(raw), current < version else { throw UpdateFailure.trust }
+            try installRelease(version, signer: signer)
         }.value
     }
 
