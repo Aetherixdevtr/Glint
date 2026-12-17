@@ -25,3 +25,9 @@
 - [ ] **Sağ alt köşeden masaüstünü gösterme** — Ekranın sağ alt köşesine tıklayarak masaüstünü göster, tekrar tıklayarak pencereleri geri getir.
 - [ ] **Masaüstü simgelerini tek tıkla gizleme** — Dosyaları taşımadan veya silmeden masaüstündeki simgeleri gizle ve tekrar göster.
 - [ ] **Kırmızı kapatma düğmesiyle uygulamadan çıkma** — Kırmızı düğmeye tıklandığında uygulamayı tamamen kapat. Kaydedilmemiş değişiklikler için uygulamanın kendi uyarılarını koru.
+
+## 2. Pano ve kopyalama araçları
+
+- [ ] **Pano geçmişi** — Daha önce kopyaladığın öğeleri gör ve istediğin öğeyi yeniden kullan.
+- [ ] **Pano geçmişinde arama** — Bir kelime veya metin parçası yazarak geçmişteki öğeleri bul.
+- [ ] **Çentikten sürükleyip bırakma** — Çentiği aç, pano geçmişinden bir öğe seç ve destekleyen uygulamaya sürükleyip bırak.
