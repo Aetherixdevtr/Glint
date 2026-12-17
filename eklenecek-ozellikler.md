@@ -94,3 +94,8 @@
 - [ ] **Uyku modunu engelleme** — Uzun süren işlemler sırasında Mac’in otomatik olarak uykuya geçmesini önle.
 - [ ] **Harici monitör parlaklık ve ses kontrolü** — Uyumlu harici monitörlerin parlaklığını ve ses düzeyini Glint üzerinden ayarla.
 - [ ] **Disk kullanımını görselleştirme** — Dosya ve klasörlerin kapladığı alanı grafik üzerinde karşılaştır.
+
+## 7. Masaüstü widget’ları
+
+- [ ] **AI kullanım limitleri ve yenilenme süreleri** — Bağlı servislerin kalan kotalarını ve yenilenmeye ne kadar süre kaldığını masaüstünde gör.
+- [ ] **Aktif AI görevleri** — Hangi ajanların çalıştığını ve hangilerinin izin beklediğini masaüstünden takip et.
