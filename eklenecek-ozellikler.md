@@ -81,3 +81,8 @@
 - [ ] **AI abonelik ve maliyet takibi** — Abonelik ücretlerini ve kullanıma bağlı harcamaları ayrı göster.
 - [ ] **Servis kesintilerini izleme** — Sağlayıcının duyurduğu kesintileri yerel bağlantı sorunlarından ayır.
 - [ ] **Tahmini kota tükenme zamanı** — Yeterli ölçüm varsa kullanım hızına göre kalan sürenin tahminini göster. Tahmini, servisin bildirdiği yenilenme zamanından ayrı tut.
+
+## 5. Dosya ve Finder araçları
+
+- [ ] **Sağ tıkla yeni dosya oluşturma** — Finder’da sağ tık menüsünden TXT, JSON veya MD gibi bir dosya türü seç ve bulunduğun klasörde yeni bir dosya oluştur.
+- [ ] **Sağ tıkla Terminal’de açma** — Finder’da bir klasöre sağ tıkla ve Terminal’i doğrudan o klasörde aç.
