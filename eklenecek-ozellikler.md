@@ -86,3 +86,11 @@
 
 - [ ] **Sağ tıkla yeni dosya oluşturma** — Finder’da sağ tık menüsünden TXT, JSON veya MD gibi bir dosya türü seç ve bulunduğun klasörde yeni bir dosya oluştur.
 - [ ] **Sağ tıkla Terminal’de açma** — Finder’da bir klasöre sağ tıkla ve Terminal’i doğrudan o klasörde aç.
+
+## 6. Sistem ve donanım araçları
+
+- [ ] **CPU, GPU ve RAM takibi** — İşlemci, grafik işlemci ve bellek kullanımını birlikte izle.
+- [ ] **İşlemci sıcaklığı ve fan hızı** — Desteklenen Mac’lerde işlemci sıcaklığını ve varsa fanların dakika başına devir sayısını gör.
+- [ ] **Uyku modunu engelleme** — Uzun süren işlemler sırasında Mac’in otomatik olarak uykuya geçmesini önle.
+- [ ] **Harici monitör parlaklık ve ses kontrolü** — Uyumlu harici monitörlerin parlaklığını ve ses düzeyini Glint üzerinden ayarla.
+- [ ] **Disk kullanımını görselleştirme** — Dosya ve klasörlerin kapladığı alanı grafik üzerinde karşılaştır.
