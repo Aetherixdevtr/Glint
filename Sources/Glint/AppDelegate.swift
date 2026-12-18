@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: SettingsWindow?
     private var lastFocused: Assistant?
     private var dashboard: DashboardView?
+    private var closing: DashboardView?
+    private var compactSize = CGSize.zero
     private var outsideClick: Any?
     private var localClick: Any?
     private let activity = ActivityCoordinator()
@@ -48,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isMovable = false
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        container.wantsLayer = true
         panel.contentView = container
         container.addSubview(notch.panelBackground)
         container.addSubview(notch.effects)
@@ -96,6 +99,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func placeNotch() {
+        if let closing {
+            closing.removeFromSuperview()
+            self.closing = nil
+            notch.expanded = false
+            container.layer?.mask = nil
+        }
         let screens = NSScreen.screens
         guard let screen = screens.first(where: { $0.displayID == selectedDisplay }) ?? screens.first else {
             panel.orderOut(nil)
@@ -106,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   leftArea: screen.auxiliaryTopLeftArea,
                                   rightArea: screen.auxiliaryTopRightArea)
         var frame = layout.frame
+        compactSize = frame.size
         notch.headerHeight = frame.height
         notch.wrapsCamera = layout.wrapsCamera
         if let dashboard {
@@ -116,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dashboard.setFrameOrigin(NSPoint(x: (frame.width - dashboard.bounds.width) / 2,
                                              y: notch.headerHeight))
         }
+        if frame != panel.frame { container.layer?.mask = nil }
         panel.setFrame(frame, display: true)
         notch.frame = container.bounds
         notch.needsLayout = true
@@ -202,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             collapse()
             return
         }
+        if closing != nil { placeNotch() }
         let view = DashboardView(selected: notch.displayed, services: services)
         view.selectionChanged = { [weak self] in self?.updateVisibleServices() }
         view.resized = { [weak self] in self?.placeNotch() }
@@ -215,14 +227,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.makeKey()
         synchronize()
         if let selected = view.selected { services.refresh(selected, force: selected == .claude) }
-        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            view.wantsLayer = true
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = 0
-            fade.toValue = 1
-            fade.duration = 0.16
-            view.layer?.add(fade, forKey: "open")
-        }
+        guard dashboard === view else { return }
+        animateIsland(view, opening: true)
         localClick = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
             if let self, event.window !== self.panel { self.collapse() }
             return event
@@ -238,13 +244,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         outsideClick = nil
         if let localClick { NSEvent.removeMonitor(localClick) }
         localClick = nil
-        dashboard.removeFromSuperview()
+        dashboard.resized = nil
+        closing = dashboard
         self.dashboard = nil
         panel.resignKey()
         panel.expanded = false
-        notch.expanded = false
         synchronize()
-        placeNotch()
+        animateIsland(dashboard, opening: false)
+    }
+
+    private func animateIsland(_ view: DashboardView, opening: Bool) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled,
+              let root = container.layer, let content = view.layer else {
+            finishIslandTransition()
+            return
+        }
+        // Keep the window fixed at its full size. Only the top-centred silhouette moves.
+        let full = container.bounds.size
+        func shape(_ fraction: CGFloat) -> CGPath {
+            let width = compactSize.width + (full.width - compactSize.width) * fraction
+            let height = compactSize.height + (full.height - compactSize.height) * fraction
+            var offset = CGAffineTransform(translationX: (full.width - width) / 2, y: 0)
+            return EdgeLight.outline(in: CGRect(x: 0, y: 0, width: width, height: height)).copy(using: &offset)!
+        }
+        let current = (root.mask as? CAShapeLayer)?.presentation()?.path
+        let mask = CAShapeLayer()
+        mask.frame = container.bounds
+        let motion = CAKeyframeAnimation(keyPath: "path")
+        motion.duration = opening ? 0.39 : 0.23
+        motion.values = opening ? [shape(0), shape(1), shape(0.975), shape(1)] : [current ?? shape(1), shape(0)]
+        motion.keyTimes = opening ? [0, 0.62, 0.8, 1] : [0, 1]
+        let settle = CAMediaTimingFunction(name: .easeInEaseOut)
+        motion.timingFunctions = opening ? [CAMediaTimingFunction(controlPoints: 0.2, 0.65, 0.3, 1), settle, settle] : [settle]
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak self, weak mask] in
+            Task { @MainActor in
+                guard let self, let mask, self.container.layer?.mask === mask else { return }
+                self.finishIslandTransition()
+            }
+        }
+        mask.path = shape(opening ? 1 : 0)
+        root.mask = mask
+        mask.add(motion, forKey: "island")
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = opening ? 0 : (content.presentation()?.opacity ?? 1)
+        fade.toValue = opening ? 1 : 0
+        fade.duration = opening ? 0.22 : 0.14
+        fade.fillMode = .forwards
+        fade.isRemovedOnCompletion = false
+        content.add(fade, forKey: "islandFade")
+        CATransaction.commit()
+    }
+
+    private func finishIslandTransition() {
+        container.layer?.mask = nil
+        dashboard?.layer?.removeAnimation(forKey: "islandFade")
+        if closing != nil { placeNotch() }
     }
 
     @objc private func showMenu() {

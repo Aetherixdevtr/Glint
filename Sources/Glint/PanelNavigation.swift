@@ -86,8 +86,9 @@ struct PanelNavigation {
         let title = inSettings ? "Ayarlar" : inHub ? "AI Hub" : "Bugün"
         canvas.text(title, PanelTheme.contentX + PanelTheme.inset, 29, 20, .semibold)
         guard selected != .today else { return }
+        let start = inHub ? PanelTheme.contentX + PanelTheme.inset : 313
         for (i, item) in (inHub ? ai : settings).enumerated() {
-            link(canvas, to: item, frame: CGRect(x: 313 + i * 151, y: 74, width: 147, height: 34),
+            link(canvas, to: item, frame: CGRect(x: start + CGFloat(i * 151), y: 74, width: 147, height: 34),
                  selected: selected == item)
         }
     }

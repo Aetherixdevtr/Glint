@@ -126,7 +126,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     private func headerAction(_ page: PanelCanvas, _ title: String, _ symbol: String, _ action: Selector) -> SettingsButton {
         let b = button(page, title, symbol, .zero, action)
         let width = ceil(b.intrinsicContentSize.width) + 20
-        b.frame = CGRect(x: 542 - width, y: 0, width: width, height: 26)
+        b.frame = CGRect(x: page.bounds.width - width, y: 0, width: width, height: 26)
         b.fill = surface
         b.contentTintColor = .white
         return b
@@ -173,8 +173,14 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             return
         }
 
-        let body = canvas.box(289, 125, 598, 470, color: PanelTheme.surface, radius: 18)
-        let page = body.box(28, 26, 542, 418, color: .clear, radius: 0)
+        let page: PanelCanvas
+        if section == .services || section == .tasks {
+            let x = PanelTheme.contentX + PanelTheme.inset
+            page = canvas.box(x, 132, canvas.bounds.width - x - 18 - PanelTheme.inset, 474, color: .clear, radius: 0)
+        } else {
+            let body = canvas.box(289, 125, 598, 470, color: PanelTheme.surface, radius: 18)
+            page = body.box(28, 26, 542, 418, color: .clear, radius: 0)
+        }
         page.text(section.heading, 0, 0, 21, .semibold)
         switch section {
         case .today: break
@@ -249,9 +255,11 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         }
     }
 
+    private let rowHeight: CGFloat = 72
+
     private func providerList(_ page: PanelCanvas, count: Int) -> PanelCanvas {
-        let list = page.box(0, 63, 542, CGFloat(63 * count + 1), color: .clear, radius: 0)
-        for index in 0...count { list.rule(CGFloat(index * 63)) }
+        let list = page.box(0, 63, page.bounds.width, rowHeight * CGFloat(count) + 1, color: .clear, radius: 0)
+        for index in 0...count { list.rule(CGFloat(index) * rowHeight) }
         return list
     }
 
@@ -260,7 +268,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         icon.frame = CGRect(x: 0, y: y + 14, width: 36, height: 36)
         icon.setAccessibilityElement(false)
         list.addSubview(icon)
-        list.text(name, 47, y + 13, 13, .semibold)
+        list.text(name, 50, y + 23, 14, .semibold)
     }
 
     private func appearancePage(_ page: PanelCanvas) {
@@ -349,7 +357,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         let control = NSSwitch()
         control.controlSize = .small
         control.sizeToFit()
-        control.setFrameOrigin(CGPoint(x: 542 - control.frame.width, y: y + (24 - control.frame.height) / 2))
+        control.setFrameOrigin(CGPoint(x: parent.bounds.width - control.frame.width, y: y + (24 - control.frame.height) / 2))
         control.state = on ? .on : .off
         control.tag = tag
         control.target = self
@@ -371,7 +379,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         page.text("Kotasını takip etmek istediğin servisleri seç.", 0, 32, 12, .regular, muted)
         let list = providerList(page, count: Assistant.quotaSources.count)
         for (i, service) in Assistant.quotaSources.enumerated() {
-            let y = CGFloat(63 * i)
+            let y = CGFloat(i) * rowHeight + 4
             provider(service.brand, name: service.groupName, in: list, y: y)
             let detected = service.members.contains(where: services.detected.contains)
             let granted = service.members.contains { ServicePrivacy.permits($0) }
@@ -402,17 +410,18 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
                 }
             } else if !services.hasTool(service) { detail = "Yerel kota aracı bulunamadı" }
             else { detail = "Kota takibi açık" }
-            list.text(detail, 47, y + 34, 12, .regular, muted)
+            list.text(detail, 213, y + 24, 12, .regular, muted)
             if let url = service.usagePage {
-                let web = button(list, "", "arrow.up.right", CGRect(x: 368, y: y + 18, width: 27, height: 27),
+                let web = button(list, "Kullanım", "arrow.up.right", CGRect(x: list.bounds.width - 223, y: y + 18, width: 82, height: 27),
                                  #selector(openUsage(_:)), tag: i)
+                web.imagePosition = .imageTrailing
                 web.toolTip = url.absoluteString
                 web.setAccessibilityLabel(service.groupName + " kullanım sayfasını aç")
             }
             let hasSources = service == .claude || service == .antigravity || service == .grok
             if detected && granted && (hasSources || !ServicePrivacy.permits(service)) {
                 let help = button(list, hasSources ? "Kaynak" : "Kota izni", "chevron.down",
-                                  CGRect(x: 405, y: y + 19, width: 79, height: 25), #selector(requestQuota(_:)), tag: i)
+                                  CGRect(x: list.bounds.width - 134, y: y + 19, width: 79, height: 25), #selector(requestQuota(_:)), tag: i)
                 help.fill = surface
                 help.imagePosition = .imageTrailing
             }
@@ -421,12 +430,14 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
                           name: service.groupName, tag: i)
             }
         }
-        let status = button(page, "Claude Code bağlantısı", "terminal", CGRect(x: 369, y: 327, width: 173, height: 26), #selector(claudeSetup))
+        let info = page.box(0, list.frame.maxY + 17, page.bounds.width, 94, color: PanelTheme.surface, radius: 14)
+        let status = button(info, "Claude Code bağlantısı", "terminal",
+                            CGRect(x: info.bounds.width - 187, y: 10, width: 173, height: 26), #selector(claudeSetup))
         status.contentTintColor = accent
-        page.text("Hesap ve erişim", 0, 334, 13, .medium)
-        page.text("Kota, bağlı hesaba aittir. Masaüstünde farklı bir hesap açık olabilir.", 0, 360, 12, .regular, muted)
-        page.text("Ok simgesi kullanım sayfasını açar. Glint tarayıcı verilerini okumaz.", 0, 379, 12, .regular, muted)
-        page.text("Erişimi kapattığında sorgular durur ve kota verileri bellekten silinir.", 0, 398, 12, .regular, muted)
+        info.symbol("lock.shield", in: CGRect(x: 14, y: 12, width: 22, height: 22), size: 15, color: accent)
+        info.text("Hesap ve erişim", 44, 15, 13, .semibold)
+        info.text("Kota bağlı hesaba aittir. Masaüstünde farklı bir hesap açık olabilir. Glint tarayıcı verilerini okumaz.", 44, 39, 12, .regular, muted)
+        info.text("Erişimi kapattığında sorgular durur ve kota verileri bellekten silinir.", 44, 59, 12, .regular, muted)
     }
 
     func updatePermissions() {
@@ -722,7 +733,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             action.imagePosition = launchesApp ? .imageTrailing : .noImage
             action.imageHugsTitle = true
             let width = max(60, ceil(action.intrinsicContentSize.width) + 20)
-            action.frame = CGRect(x: 503 - width, y: action.frame.minY, width: width, height: 25)
+            action.frame = CGRect(x: action.frame.maxX - width, y: action.frame.minY, width: width, height: 25)
             action.toolTip = launchesApp ? service.rawValue + " uygulamasını aç" : nil
             action.setAccessibilityLabel(action.toolTip ?? service.rawValue + " · " + title)
             action.fill = title == "Bağla" ? PanelTheme.selection : surface
@@ -735,23 +746,23 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         headerAction(page, "Kontrol et", "arrow.clockwise", #selector(checkConnections))
         let list = providerList(page, count: taskProviders.count)
         for (i, service) in taskProviders.enumerated() {
-            let y = CGFloat(63 * i)
+            let y = CGFloat(i) * rowHeight + 4
             let name = service == .claude ? "Claude Code" : service.rawValue
             provider(service, name: name, in: list, y: y)
-            taskDots[service] = list.box(49, y + 39, 6, 6, color: muted, radius: 3)
-            let label = list.text("", 60, y + 34, 12, .regular, muted)
-            label.frame = CGRect(x: 60, y: y + 34, width: 320, height: 18)
+            taskDots[service] = list.box(213, y + 29, 6, 6, color: muted, radius: 3)
+            let label = list.text("", 225, y + 24, 12, .regular, muted)
+            label.frame = CGRect(x: 225, y: y + 24, width: list.bounds.width - 400, height: 18)
             label.lineBreakMode = .byTruncatingTail
             taskLabels[service] = label
-            taskButtons[service] = button(list, "", "", CGRect(x: 443, y: y + 19, width: 60, height: 25),
+            taskButtons[service] = button(list, "", "", CGRect(x: list.bounds.width - 99, y: y + 19, width: 60, height: 25),
                                           #selector(taskAction(_:)), tag: i)
-            let more = button(list, "", "ellipsis", CGRect(x: 514, y: y + 18, width: 28, height: 27),
+            let more = button(list, "", "ellipsis", CGRect(x: list.bounds.width - 28, y: y + 18, width: 28, height: 27),
                               #selector(manageTasks(_:)), tag: i)
             more.setAccessibilityLabel(name + " bağlantı seçenekleri")
             more.toolTip = "Bağlantı bilgileri ve kaldırma"
         }
         checkConnections()
-        let privacy = page.box(0, 334, 542, 81, color: PanelTheme.background, radius: 10)
+        let privacy = page.box(0, list.frame.maxY + 17, page.bounds.width, 94, color: PanelTheme.surface, radius: 14)
         privacy.symbol("lock.shield", in: CGRect(x: 12, y: 12, width: 22, height: 22), size: 15, color: accent)
         privacy.text("Gizlilik", 43, 14, 13, .semibold)
         privacy.text("Glint ekranını okumaz. Mesajları, yanıtları ve araç çıktılarını kaydetmez.", 43, 35, 12, .regular, muted)
