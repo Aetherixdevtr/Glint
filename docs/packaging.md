@@ -14,7 +14,7 @@ The planned public distribution uses the same ZIP from GitHub Releases and from 
 
 Glint checks the detached Ed25519 signature `Glint-<version>.zip.sig` in the SSH namespace `glint-archive` before it opens the archive. Verification uses the public key in the installed copy. It then checks the extracted app’s identity, version, channel, code signature and embedded key. Replacement uses the same app path and requires a newer version and build number. The Cask and `.sha256` file use SHA-256 to check the ZIP bytes.
 
-The project pins the public Ed25519 key in `Assets/ReleaseKey.pub` for ZIP and source installs. Its SHA-256 fingerprint is `SHA256:bzEY3swHN98l/X8rpXgSUS5YpHWLhfVEwZGyQ6o9x6g`. Compare it with the independently stored fingerprint before releasing. Keep the encrypted private key outside the repository and make a separate encrypted offline backup. A passphrase change keeps the public key valid.
+The project pins the public Ed25519 key in `Assets/ReleaseKey.pub` for ZIP and source installs. Its SHA-256 fingerprint is `SHA256:/lx/2Q1frRFIE6oHC2T8TPSygjslx4ASeiLtIvKHMW8`. Compare it with the independently stored fingerprint before releasing. Keep the encrypted private key outside the repository and make a separate encrypted offline backup. A passphrase change keeps the public key valid.
 
 Use a separate temporary key for tests. The following creates and verifies a local test ZIP and signature. It does not publish packages or install Glint.
 
