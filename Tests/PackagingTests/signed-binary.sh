@@ -97,7 +97,7 @@ if FileManager.default.fileExists(atPath: volume.path) {
 }
 try reject("wrong", next, keeping: base)
 try reject("truncated", next, keeping: base)
-try reject("good", ReleaseVersion("0.2.2")!, keeping: base)
+try reject("good", ReleaseVersion("\(next.major).\(next.minor).\(next.patch + 1)")!, keeping: base)
 try apply("good", next)
 try reject("good", next, keeping: next)
 print("Binary upgrade 0.2.1 -> 0.2.2 OK. Wrong key, truncation, wrong version and replay rejected.")
