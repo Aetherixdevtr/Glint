@@ -82,7 +82,12 @@ public final class UpdateController {
     private var schedule: Task<Void, Never>?
     private let installation: Installation?
     private let latest: @MainActor () async throws -> ReleaseVersion
-    private let upgrade: (@MainActor (ReleaseVersion) async throws -> Void)?
+    public var relaunch: ((URL) async throws -> Void)?
+    public var usesHomebrew: Bool {
+        if case .homebrew = installation { return true }
+        return false
+    }
+    private var upgrade: (@MainActor (ReleaseVersion) async throws -> Void)?
     public var channel: String { installation?.title ?? "Yönetilmeyen kurulum" }
     public var canCheck: Bool { ReleaseVersion(version) != nil }
     public var canInstall: Bool { offered != nil && upgrade != nil && !installed && !busy }
@@ -94,13 +99,17 @@ public final class UpdateController {
     public convenience init() {
         let bundle = Bundle.main
         let installation = Installation.detect(bundle)
-        var upgrade: (@MainActor (ReleaseVersion) async throws -> Void)?
-        if let installation, installation.supportsUpgrade {
-            upgrade = { try await installation.upgrade(to: $0) }
-        }
         self.init(version: bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Geliştirme",
                   installation: installation, defaults: .standard,
-                  latest: { try await GitHubRelease.latest() }, upgrade: upgrade)
+                  latest: { try await GitHubRelease.latest() }, upgrade: nil)
+        if let installation, installation.supportsUpgrade {
+            upgrade = { [weak self] version in
+                try await installation.upgrade(to: version) { [weak self] text in
+                    self?.status = text
+                    self?.changed?()
+                }
+            }
+        }
     }
 
     init(version: String, installation: Installation?, defaults: UserDefaults,
@@ -162,13 +171,24 @@ public final class UpdateController {
         guard canInstall, let upgrade, let offered else { return }
         busy = true
         schedule?.cancel()
-        status = "Güncelleniyor. Bu işlem birkaç dakika sürebilir."
+        status = usesHomebrew ? "İmzalı kaynak kodu doğrulanıyor…" : "Güncelleniyor. Bu işlem birkaç dakika sürebilir."
         changed?()
         Task {
             do {
                 try await upgrade(offered)
                 installed = true
-                status = "Güncelleme kuruldu. Glint’ten çıkıp uygulamayı yeniden aç."
+                if case .homebrew(let brew) = installation, let relaunch {
+                    status = "Yeni sürüm açılıyor…"
+                    changed?()
+                    do {
+                        try await relaunch(brew.active.resolvingSymlinksInPath())
+                        status = "Güncelleme tamamlandı."
+                    } catch {
+                        status = "Kurulum tamamlandı. Glint’i kapatıp Uygulamalar’dan tekrar aç."
+                    }
+                } else {
+                    status = "Güncelleme kuruldu. Glint’ten çıkıp uygulamayı yeniden aç."
+                }
             } catch {
                 status = UpdateFailure.reporting(error, fallback: .replace).localizedDescription
                 scheduleCheck()

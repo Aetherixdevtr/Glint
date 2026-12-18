@@ -38,9 +38,15 @@ cd ~/Downloads
 shasum -a 256 -c Glint-0.2.0.zip.sha256
 ```
 
+### Homebrew ile kaynak koddan kurulum (geliştirme sürümü)
+
+`./install.sh --homebrew` araçları Homebrew başlamadan kontrol eder. Bu seçenek `aetherixdevtr/tap/glint-source` Formula’sının yayımlanmasını gerektirir. v0.2.0 Cask ayrı bir kurulumdur. İki kopyayı birlikte kurma.
+
+Resmî Formula kurulumunda **Ayarlar → Güncellemeler → Güncelle** ile Glint’i yeniden derleyip açabilirsin. Yerel deneme depoları bu kanala otomatik geçirilmez.
+
 ### Kaynak koddan kurulum
 
-Uygulama macOS 14 ve üzerini hedefler. Derleme için **Xcode 26 veya daha yeni bir sürümü çalıştırabilen bir Mac** gerekir. Tam Xcode kurulumunu etkin geliştirici dizini olarak seç ve ilk açılıştaki kurulumu tamamla. SwiftPM ilk derlemede [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7) paketini internetten indirir.
+Uygulama macOS 14 ve üzerini hedefler. Kaynak koddan kurulum için Swift 6 içeren güncel Apple Command Line Tools yeterli. Araçlar eksikse kurulum betiği Apple’ın onay penceresini açar. Kurulum bitince aynı komutu tekrar çalıştır. SwiftPM ilk derlemede [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7) paketini internetten indirir.
 
 Terminal’de şu komutları çalıştır.
 
@@ -106,7 +112,7 @@ Yerel görev yardımcısına özel metin içeren veriler gelebilir. Glint’e ya
 
 ## Güncelleme ve kaldırma
 
-v0.1.0’dan geçiş elle yapılır. v0.2’de **Ayarlar → Güncellemeler** GitHub’da yeni sürüm arar. Uygulama içinden kurulum için desteklenen konum ve mevcut uygulamaya gömülü bir sürüm açık anahtarı gerekir. ZIP veya Cask kurulumu imzalı ZIP’i doğrulayıp uygulamayı aynı konumda günceller. Kaynak kurulumu imzalı Git etiketini doğruladıktan sonra Xcode ile derler. [Güncelleme doğrulaması ve paketleme](docs/packaging.md).
+v0.1.0’dan geçiş elle yapılır. v0.2’de **Ayarlar → Güncellemeler** GitHub’da yeni sürüm arar. Uygulama içinden kurulum için desteklenen konum ve mevcut uygulamaya gömülü bir sürüm açık anahtarı gerekir. ZIP veya Cask kurulumu imzalı ZIP’i doğrulayıp uygulamayı aynı konumda günceller. Kaynak kurulumu imzalı Git etiketini doğruladıktan sonra Mac’inde derler. [Güncelleme doğrulaması ve paketleme](docs/packaging.md).
 
 Glint’i taşımadan veya kaldırmadan önce **Görevler → … → Bağlantıyı kaldır** ile görev komutlarını kaldır. Claude Code durum satırını bağladıysan **Servisler → Claude Code bağlantısı** üzerinden onu da kaldır. Glint’ten çıkıp `/Applications` veya `~/Applications` içindeki uygulamayı yeni konumuna ya da Çöp Sepeti’ne taşı. Cask ile kurduysan uygulamayı ve Homebrew kurulum kaydını `brew uninstall --cask aetherixdevtr/tap/glint` ile kaldır. Uygulamayı taşıdıysan ajanları yeniden bağla.
 

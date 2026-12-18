@@ -20,7 +20,15 @@ public enum ProviderConnection: Equatable, Sendable {
         }
     }
 
-    public static var hookExecutable: URL? { Bundle.main.executableURL }
+    public static var hookExecutable: URL? {
+        guard let binary = Bundle.main.executableURL else { return nil }
+        // Keep new hooks on Homebrew’s stable opt link across Cellar revisions.
+        for prefix in ["/opt/homebrew", "/usr/local"] where binary.path.hasPrefix(prefix + "/Cellar/glint-source/") {
+            let link = URL(fileURLWithPath: prefix + "/opt/glint-source/Glint.app/Contents/MacOS/Glint")
+            if link.resolvingSymlinksInPath().path == binary.path { return link }
+        }
+        return binary
+    }
 
     public func apply(enabled: Bool) throws {
         guard let executable = ProviderConnection.hookExecutable else { throw Failure.unsupported }

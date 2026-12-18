@@ -8,7 +8,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset SSH_AUTH_SOCK
 ssh-keygen -q -t ed25519 -N '' -C fixture -f "$root/key"
 mkdir "$root/origin" "$root/stage"
-cp -R Assets Sources Tests script Package.swift Package.resolved LICENSE "$root/origin/"
+cp -R Assets Formula Sources Tests script Package.swift Package.resolved LICENSE "$root/origin/"
 cp "$root/key.pub" "$root/origin/Assets/ReleaseKey.pub"
 (
   cd "$root/origin"
@@ -18,6 +18,10 @@ cp "$root/key.pub" "$root/origin/Assets/ReleaseKey.pub"
   git add .
   git commit -qm fixture
   git -c gpg.format=ssh -c user.signingKey="$root/key" tag -s v0.2.0 -m fixture
+  bash script/render_source_formula.sh 0.2.0 > "$root/glint-source.rb"
+  grep -Fq "revision: \"$(git rev-parse HEAD)\"" "$root/glint-source.rb"
+  grep -Fq 'tag: "v0.2.0"' "$root/glint-source.rb"
+  ruby -c "$root/glint-source.rb"
 )
 cat > "$root/main.swift" <<'SWIFT'
 import Foundation

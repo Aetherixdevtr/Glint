@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 enum UpdateFailure: LocalizedError {
-    case location, fetch, trust, build, invalid, replace, diskFull, unpack, manualInstall
+    case location, fetch, trust, build, invalid, replace, diskFull, unpack, manualInstall, formula, brewBuild
 
     static func reporting(_ error: Error, fallback: UpdateFailure) -> UpdateFailure {
         if let failure = error as? UpdateFailure { return failure }
@@ -18,6 +18,8 @@ enum UpdateFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .formula: "Homebrew paketi henüz hazır değil veya kaynak değişmiş. Daha sonra yeniden dene."
+        case .brewBuild: "Homebrew kurulumu tamamlanamadı. Command Line Tools güncellemelerini ve boş alanı kontrol et."
         case .location: "Kurulum konumu değişti. Glint’i yeniden aç."
         case .diskFull: "Güncelleme için yeterli disk alanı yok. Yer açıp tekrar dene."
         case .unpack: "Güncelleme paketi açılamadı. Boş disk alanını ve klasör izinlerini kontrol et."
@@ -34,6 +36,7 @@ enum UpdateFailure: LocalizedError {
 enum Installation: Sendable, Equatable {
     case source(URL)
     case binary(URL)
+    case homebrew(HomebrewInstall)
 
     var supportsUpgrade: Bool {
         ReleaseSigner.installed(in: Bundle.main.bundleURL) != nil
@@ -42,7 +45,8 @@ enum Installation: Sendable, Equatable {
     var title: String {
         switch self {
         case .source: "Kaynak kod"
-        case .binary: "Homebrew / ZIP"
+        case .binary: "Homebrew Cask / ZIP"
+        case .homebrew: "Homebrew Formula"
         }
     }
 
@@ -52,14 +56,16 @@ enum Installation: Sendable, Equatable {
         return detect(channel: channel, app: bundle.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser)
     }
 
-    static func detect(channel: String, app: URL, home: URL) -> Self? {
+    static func detect(channel: String, app: URL, home: URL,
+                       systemApplications: URL = URL(fileURLWithPath: "/Applications")) -> Self? {
         let actual = app.resolvingSymlinksInPath()
+        if channel == "source", let brew = HomebrewInstall.detect(actual) { return .homebrew(brew) }
         guard actual.path == app.path else { return nil }
         if channel == "source", actual.path == home.appendingPathComponent("Applications/Glint.app").path {
             return .source(app)
         }
         if channel == "binary",
-           actual.path == "/Applications/Glint.app" || actual.path == home.appendingPathComponent("Applications/Glint.app").path {
+           actual.path == systemApplications.appendingPathComponent("Glint.app").path || actual.path == home.appendingPathComponent("Applications/Glint.app").path {
             return .binary(app)
         }
         return nil
@@ -78,7 +84,7 @@ enum Installation: Sendable, Equatable {
     }
 
     static func run(_ tool: String, _ args: [String], in folder: URL, failure: UpdateFailure,
-                    stdin: FileHandle = .nullDevice, stdout: FileHandle = .nullDevice) throws {
+                    stdin: FileHandle = .nullDevice, stdout: FileHandle = .nullDevice, homebrew: Bool = false) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = args
@@ -90,6 +96,12 @@ enum Installation: Sendable, Equatable {
             "LANG": "en_US.UTF-8", "GIT_TERMINAL_PROMPT": "0",
             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
         ]
+        if homebrew {
+            process.environment?["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+            process.environment?["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
+            process.environment?["HOMEBREW_NO_ANALYTICS"] = "1"
+            process.environment?["HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK"] = "1"
+        }
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
@@ -98,13 +110,15 @@ enum Installation: Sendable, Equatable {
         guard process.terminationReason == .exit, process.terminationStatus == 0 else { throw failure }
     }
 
-    func upgrade(to version: ReleaseVersion) async throws {
+    func upgrade(to version: ReleaseVersion, progress: @escaping @MainActor @Sendable (String) -> Void) async throws {
         try await Task.detached(priority: .utility) {
             guard Self.detect(.main) == self else { throw UpdateFailure.location }
             guard let signer = ReleaseSigner.installed(in: Bundle.main.bundleURL),
                   let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                   let current = ReleaseVersion(raw), current < version else { throw UpdateFailure.trust }
             switch self {
+            case .homebrew(let brew):
+                try await brew.upgrade(version, signer: signer, progress: progress)
             case .source(let app):
                 try Self.installSource(version, signer: signer, destination: app)
             case .binary(let app):

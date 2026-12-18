@@ -51,6 +51,9 @@ jobs:
       - name: Swift tests (release)
         run: swift test -c release
 
+      - name: Command Line Tools preflight
+        run: bash Tests/PackagingTests/tools.sh
+
       - name: Packaging test (stage)
         run: bash Tests/PackagingTests/stage.sh
 

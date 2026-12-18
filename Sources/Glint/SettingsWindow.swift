@@ -219,7 +219,13 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         status.lineBreakMode = .byWordWrapping
         status.frame = CGRect(x: 0, y: 166, width: page.bounds.width, height: 62)
         page.addSubview(status)
-        if updates.notes != nil && !updates.installed {
+        if updates.busy {
+            let indicator = NSProgressIndicator(frame: CGRect(x: 0, y: 232, width: page.bounds.width, height: 10))
+            indicator.style = .bar
+            indicator.isIndeterminate = true
+            indicator.startAnimation(nil)
+            page.addSubview(indicator)
+        } else if updates.notes != nil && !updates.installed {
             let notes = button(page, "Sürüm notları", "arrow.up.right",
                                CGRect(x: 0, y: 233, width: 130, height: 30), #selector(showRelease))
             notes.contentTintColor = accent
@@ -241,7 +247,9 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     @objc private func confirmUpdate() {
         let alert = NSAlert()
         alert.messageText = "Glint güncellensin mi?"
-        alert.informativeText = updates.channel + " üzerinden yeni sürüm indirilip kurulacak. Bu işlem birkaç dakika sürebilir. İşlem bitene kadar Glint’i açık tut."
+        alert.informativeText = updates.usesHomebrew
+            ? "Homebrew yalnızca Glint’i derleyip güncelleyecek. Kurulum doğrulanınca Glint yeniden açılacak. Bu sırada uygulamayı açık tut."
+            : updates.channel + " üzerinden yeni sürüm indirilip kurulacak. Bu işlem birkaç dakika sürebilir. İşlem bitene kadar Glint’i açık tut."
         alert.addButton(withTitle: "Şimdi güncelle")
         alert.addButton(withTitle: "Daha sonra")
         alert.beginSheetModal(for: self) { [weak self] result in

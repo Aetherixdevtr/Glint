@@ -115,10 +115,19 @@ if [[ ! -s "$icon" || ! -s "$catalog" || Assets/Glint.png -nt "$catalog" || Asse
     pixels=$((points * 2))
     sips -z "$pixels" "$pixels" Assets/Glint.png --out "$iconset/icon_${points}x${points}@2x.png" >/dev/null
   done
-  xcrun actool --compile "$bundle/Contents/Resources" --platform macosx --target-device mac \
+  if [[ "$mode" == --stage ]]; then
+    # iconutil is shipped with macOS. Source installs do not require Xcode's actool.
+    standalone="$(mktemp -d "$PWD/.build/GlintIcon.XXXXXXXX")"
+    mv "$iconset" "$standalone/Glint.iconset"
+    /usr/bin/iconutil -c icns "$standalone/Glint.iconset" -o "$icon"
+    rm -rf -- "$standalone"
+    [[ -s "$icon" ]]
+  else
+    xcrun actool --compile "$bundle/Contents/Resources" --platform macosx --target-device mac \
     --minimum-deployment-target 14.0 --app-icon Glint --output-format human-readable-text \
     --output-partial-info-plist "$PWD/.build/GlintIcons.plist" "$assets"
-  [[ -s "$icon" && -s "$catalog" ]]
+    [[ -s "$icon" && -s "$catalog" ]]
+  fi
   icon_changed=true
 fi
 if [[ "$mode" == --stage && -f Assets/ReleaseKey.pub ]]; then
@@ -152,7 +161,7 @@ cat > "$bundle/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Glint</string>
   <key>CFBundleIdentifier</key><string>$bundle_id</string>
   <key>CFBundleIconFile</key><string>Glint</string>
-  <key>CFBundleIconName</key><string>Glint</string>
+  $(if [[ "$mode" != --stage ]]; then echo '<key>CFBundleIconName</key><string>Glint</string>'; fi)
   <key>CFBundleName</key><string>Glint</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>

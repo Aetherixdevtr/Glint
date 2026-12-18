@@ -103,8 +103,11 @@ import Testing
     try fm.createDirectory(at: userApp, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: root) }
 
-    let systemApp = URL(fileURLWithPath: "/Applications/Glint.app")
-    #expect(Installation.detect(channel: "binary", app: systemApp, home: home) == .binary(systemApp))
+    // The host may have a live Homebrew symlink at /Applications/Glint.app.
+    let system = root.appendingPathComponent("Applications")
+    let systemApp = system.appendingPathComponent("Glint.app")
+    try fm.createDirectory(at: systemApp, withIntermediateDirectories: true)
+    #expect(Installation.detect(channel: "binary", app: systemApp, home: home, systemApplications: system) == .binary(systemApp))
     #expect(Installation.detect(channel: "binary", app: userApp, home: home) == .binary(userApp))
 
     let disallowedApps = [
@@ -121,8 +124,8 @@ import Testing
         #expect(Installation.detect(channel: "binary", app: app, home: home) == nil)
     }
 
-    #expect(Installation.detect(channel: "source", app: systemApp, home: home) == nil)
-    #expect(Installation.detect(channel: "homebrew", app: systemApp, home: home) == nil)
+    #expect(Installation.detect(channel: "source", app: systemApp, home: home, systemApplications: system) == nil)
+    #expect(Installation.detect(channel: "homebrew", app: systemApp, home: home, systemApplications: system) == nil)
 }
 
 @Test func binaryDetectionAndSwapRejectSymlinks() throws {

@@ -47,9 +47,15 @@ cd ~/Downloads
 shasum -a 256 -c Glint-0.2.0.zip.sha256
 ```
 
+### Homebrew source build (development)
+
+`./install.sh --homebrew` checks the tools before starting Homebrew. This requires the published `aetherixdevtr/tap/glint-source` formula. The v0.2.0 Cask is a separate installation. Keep only one copy.
+
+In an official Formula installation, choose **Ayarlar → Güncellemeler → Güncelle** to rebuild and relaunch Glint. Local test taps are never migrated automatically.
+
 ### Build from source
 
-The app targets macOS 14 or later. Building requires a Mac that can run **Xcode 26 or newer**, with full Xcode selected as the active developer directory. Open Xcode once to complete setup. The first build needs internet access to fetch [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7).
+The app targets macOS 14 or later. Use current Apple Command Line Tools with Swift 6. If the installer opens Apple’s tools dialog, approve it and run the same command again once installation finishes. The first build needs internet access to fetch [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7).
 
 ```sh
 git clone https://github.com/Aetherixdevtr/Glint.git
@@ -119,7 +125,7 @@ Task tracking is optional. A local helper can receive private text in agent even
 
 ## Updating or removing Glint
 
-v0.1.0 requires a manual upgrade. In v0.2, **Ayarlar → Güncellemeler** can check GitHub for releases. In-app installation requires a supported app location and an installed release public key. A ZIP or Cask copy downloads and verifies a signed ZIP, then updates in place. A source copy verifies a signed Git tag before building with Xcode. [Update verification and packaging](docs/packaging.md).
+v0.1.0 requires a manual upgrade. In v0.2, **Ayarlar → Güncellemeler** can check GitHub for releases. In-app installation requires a supported app location and an installed release public key. A ZIP or Cask copy downloads and verifies a signed ZIP, then updates in place. A source copy verifies a signed Git tag before building locally. [Update verification and packaging](docs/packaging.md).
 
 Before moving or removing Glint, disconnect task commands under **Görevler → … → Bağlantıyı kaldır** and remove any Glint status line under **Servisler → Claude Code bağlantısı**. Quit Glint, then move the app to its new location or to the Trash. Look in `/Applications` or `~/Applications`. For a Cask installation, use `brew uninstall --cask aetherixdevtr/tap/glint` to remove the app and its Homebrew installation record. Reconnect your agents after moving the app.
 

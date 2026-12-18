@@ -34,9 +34,9 @@ Use the same temporary key with `GLINT_TEST_VERSION=0.2.1 GLINT_TEST_BUILD=4` to
 
 ## v0.2 source installation
 
-Clone the GitHub repository on a Mac with full Xcode selected and run `./install.sh`. The installer builds the native architecture with `script/build_and_run.sh --stage`, signs it ad hoc and installs `~/Applications/Glint.app` with channel `source`. It refuses to overwrite a copy already there. Disconnect agent integrations before changing the executable path and reconnect them afterwards.
+Clone the GitHub repository on a Mac with current Swift 6 Command Line Tools and run `./install.sh`. The installer builds the native architecture with `script/build_and_run.sh --stage`, signs it ad hoc and installs `~/Applications/Glint.app` with channel `source`. It refuses to overwrite a copy already there. Disconnect agent integrations before changing the executable path and reconnect them afterwards.
 
-The source updater verifies a signed annotated Git tag named `vMAJOR.MINOR.PATCH` with the installed key. It verifies the signed tag name and direct commit target, checks out that exact commit into a temporary repository and then builds with Xcode. The candidate must carry the same public key. `bash Tests/PackagingTests/signed-source.sh` rehearses this using a local repository and a temporary Ed25519 key. SwiftPM may fetch pinned dependencies during the build. Without an installed release key, Glint can check release metadata and show release notes. App replacement requires a trusted key.
+The source updater verifies a signed annotated Git tag named `vMAJOR.MINOR.PATCH` with the installed key. It verifies the signed tag name and direct commit target, checks out that exact commit into a temporary repository and then builds locally. The candidate must carry the same public key. `bash Tests/PackagingTests/signed-source.sh` rehearses this using a local repository and a temporary Ed25519 key. SwiftPM may fetch pinned dependencies during the build. Without an installed release key, Glint can check release metadata and show release notes. App replacement requires a trusted key.
 
 ## Legacy v0.1.0 DMG workflow
 
@@ -75,3 +75,10 @@ The script staples the app ticket before creating the disk image, then signs and
 - Check the final download on a fresh macOS account. Drag Glint into Applications. Launch the installed app, verify the icon and confirm all services start disabled. Test opt-in, revocation, notifications and hook removal. Confirm no developer tools are required on the test Mac.
 - Create a GitHub release tagged `v<version>` for the tested commit. Upload only `Glint-<version>.dmg` and its matching `.sha256` file. Verify the public download matches the checksum.
 - For upgrades from a source installation, disconnect hooks before changing paths, quit Glint, then reconnect from the installed copy. Remove hooks before uninstalling.
+
+## Homebrew source releases
+
+For a signed tag containing the source formula template, verify the tag and run
+`bash script/render_source_formula.sh 0.X.Y` with the numeric release version. Publish the exact output as `Formula/glint-source.rb` on the main branch of `Aetherixdevtr/homebrew-tap`. The pinned v0.2.0 recipe in this repository is a local prototype. Its installed binaries predate the Homebrew updater.
+
+Use `./install.sh --homebrew` for the preflight and the initial user Applications link. Running `brew install` directly skips Glint's preflight. The app verifies the release tag and compares the tap recipe with the signed template populated with the tag version and direct commit. Only the official HTTPS tap on a clean main branch can be fast-forwarded. Glint runs a targeted Formula upgrade, then checks the active keg, receipt, revision, public key, version and local signature before relaunch. Homebrew manages its own package transactions. Remove the user Applications link when uninstalling this Formula.

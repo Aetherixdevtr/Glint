@@ -85,6 +85,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activity.changed = { [weak self] in self?.synchronize() }
         services.start()
         updates = UpdateController()
+        updates?.relaunch = { url in
+            let config = NSWorkspace.OpenConfiguration()
+            config.createsNewApplicationInstance = true
+            let next = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
+            guard next.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+                  !next.isTerminated else { throw CocoaError(.executableLoad) }
+            NSApp.terminate(nil)
+        }
         for event in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
                       NSWorkspace.didWakeNotification] {
             workspace.addObserver(self, selector: #selector(rescan), name: event, object: nil)
