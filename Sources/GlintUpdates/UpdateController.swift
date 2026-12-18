@@ -170,7 +170,7 @@ public final class UpdateController {
                 installed = true
                 status = "Güncelleme kuruldu. Glint’ten çıkıp uygulamayı yeniden aç."
             } catch {
-                status = (error as? UpdateFailure ?? .replace).localizedDescription
+                status = UpdateFailure.reporting(error, fallback: .replace).localizedDescription
                 scheduleCheck()
             }
             busy = false

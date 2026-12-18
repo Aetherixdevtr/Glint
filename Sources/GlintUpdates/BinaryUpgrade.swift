@@ -18,6 +18,7 @@ extension Installation {
     private static func download(_ url: URL, to file: URL, limit: Int) async throws {
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
+        config.httpAdditionalHeaders = ["Accept-Encoding": "identity"]
         config.urlCache = nil
         config.urlCredentialStorage = nil
         config.timeoutIntervalForResource = 180
@@ -41,10 +42,10 @@ extension Installation {
                     chunk.removeAll(keepingCapacity: true)
                 }
             }
-            guard count > 0 else { throw UpdateFailure.fetch }
+            guard count > 0, response.expectedContentLength < 0 || count == response.expectedContentLength else { throw UpdateFailure.fetch }
             try handle.write(contentsOf: chunk)
             try handle.close()
-        } catch { throw UpdateFailure.fetch }
+        } catch { throw UpdateFailure.reporting(error, fallback: .fetch) }
     }
 
     static func installBinary(_ version: ReleaseVersion, signer: ReleaseSigner, destination: URL) async throws {
@@ -66,7 +67,7 @@ extension Installation {
         let stage = destination.deletingLastPathComponent().appendingPathComponent(".glint-" + UUID().uuidString)
         try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: stage) }
-        try run("/usr/bin/ditto", ["-x", "-k", zip.path, stage.path], in: stage, failure: .invalid)
+        try run("/usr/bin/ditto", ["-x", "-k", zip.path, stage.path], in: stage, failure: .unpack)
         guard try fm.contentsOfDirectory(atPath: stage.path) == ["Glint.app"] else { throw UpdateFailure.invalid }
         let candidate = stage.appendingPathComponent("Glint.app")
         try validate(candidate, version: version, channel: "binary")

@@ -1,8 +1,10 @@
 import AppKit
+import GlintCore
 
 /// One moving mark bridges the compact indicator and its actual service button.
 @MainActor
 final class IslandIcon {
+    let service: Assistant
     private let button: NSButton
     private let mark = CALayer()
     private let tile = CALayer()
@@ -14,6 +16,7 @@ final class IslandIcon {
     init?(notch: NotchButton, dashboard: DashboardView, container: NSView, compactWidth: CGFloat) {
         guard let service = notch.displayed, let button = dashboard.button(for: service),
               let image = button.image, let root = container.layer else { return nil }
+        self.service = service
         self.button = button
         camera = notch.wrapsCamera
         origin = CGPoint(x: (container.bounds.width - compactWidth) / 2 + notch.compactIconX(width: compactWidth),

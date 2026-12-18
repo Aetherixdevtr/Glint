@@ -2,11 +2,25 @@ import Darwin
 import Foundation
 
 enum UpdateFailure: LocalizedError {
-    case location, fetch, trust, build, invalid, replace
+    case location, fetch, trust, build, invalid, replace, diskFull, unpack
+
+    static func reporting(_ error: Error, fallback: UpdateFailure) -> UpdateFailure {
+        if let failure = error as? UpdateFailure { return failure }
+        let cause = error as NSError
+        if (cause.domain == NSPOSIXErrorDomain && cause.code == Int(ENOSPC)) ||
+           (cause.domain == NSCocoaErrorDomain && cause.code == CocoaError.fileWriteOutOfSpace.rawValue) {
+            return .diskFull
+        }
+        if let nested = cause.userInfo[NSUnderlyingErrorKey] as? NSError,
+           nested.domain == NSPOSIXErrorDomain && nested.code == Int(ENOSPC) { return .diskFull }
+        return fallback
+    }
 
     var errorDescription: String? {
         switch self {
         case .location: "Kurulum konumu değişti. Glint’i yeniden aç."
+        case .diskFull: "Güncelleme için yeterli disk alanı yok. Yer açıp tekrar dene."
+        case .unpack: "Güncelleme paketi açılamadı. Boş disk alanını ve klasör izinlerini kontrol et."
         case .fetch: "Sürüm indirilemedi. Ağ bağlantını kontrol et."
         case .trust: "Sürüm doğrulanamadı. Kurulum durduruldu."
         case .build: "Derleme başarısız. Xcode kurulumunu ve boş alanı kontrol et."
@@ -114,9 +128,9 @@ enum Installation: Sendable, Equatable {
 
     static func swap(_ candidate: URL, _ destination: URL) throws {
         guard candidate.resolvingSymlinksInPath().path == candidate.path,
-              destination.resolvingSymlinksInPath().path == destination.path,
-              renamex_np(candidate.path, destination.path, UInt32(RENAME_SWAP)) == 0 else {
-            throw UpdateFailure.replace
+              destination.resolvingSymlinksInPath().path == destination.path else { throw UpdateFailure.replace }
+        guard renamex_np(candidate.path, destination.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw errno == ENOSPC ? UpdateFailure.diskFull : .replace
         }
     }
 }

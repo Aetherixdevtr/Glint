@@ -1,0 +1,82 @@
+
+import GlintSampler
+extension AppDelegate {
+    func checkIsland() async throws {
+        services.showTestRows()
+        defer { services.clearTestRows(); panel.orderOut(nil) }
+        panel.alphaValue = 0
+        panel.ignoresMouseEvents = true
+        container.wantsLayer = true
+        panel.contentView = container
+        container.addSubview(notch.panelBackground)
+        container.addSubview(notch.effects)
+        container.addSubview(notch)
+        panel.closeDetails = { [weak self] in self?.collapse() }
+        placeNotch()
+        synchronize()
+        let small = panel.frame
+        var settledLayers: Int?
+        func openProbe() {
+            toggleDashboard()
+            // The tester can keep using other apps during the run.
+            if let outsideClick { NSEvent.removeMonitor(outsideClick); self.outsideClick = nil }
+            if let localClick { NSEvent.removeMonitor(localClick); self.localClick = nil }
+        }
+        func checkClosed() {
+            let layers = container.layer?.sublayers?.count ?? 0
+            if settledLayers == nil { settledLayers = layers }
+            guard dashboard == nil, closing == nil, islandIcon == nil, panel.frame == small,
+                  container.layer?.mask == nil, layers == settledLayers else {
+                print("FAIL close", panel.frame, small, layers, settledLayers as Any, dashboard as Any, closing as Any)
+                exit(2)
+            }
+        }
+        openProbe()
+        try await Task.sleep(for: .milliseconds(70))
+        collapse()
+        try await Task.sleep(for: .milliseconds(60))
+        openProbe()
+        try await Task.sleep(for: .milliseconds(600))
+        precondition(dashboard != nil && closing == nil && islandIcon == nil)
+        panel.cancelOperation(nil)
+        try await Task.sleep(for: .milliseconds(450))
+        checkClosed()
+        toggleDashboard()
+        layoutNotch(on: [])
+        precondition(outsideClick == nil && localClick == nil && dashboard == nil && closing == nil)
+        precondition(container.layer?.mask == nil && islandIcon == nil && !panel.isVisible)
+        placeNotch()
+        for revokeWhileClosing in [false, true] {
+            openProbe()
+            try await Task.sleep(for: .milliseconds(100))
+            if revokeWhileClosing {
+                collapse()
+                if let closing { precondition(closing.hitTest(.zero) == nil) }
+            }
+            services.clearTestRows()
+            synchronize()
+            precondition(notch.displayed == nil && closing == nil && dashboard == nil && islandIcon == nil)
+            precondition(container.layer?.mask == nil && panel.frame == small)
+            services.showTestRows()
+            synchronize()
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        checkClosed()
+        print("phase,cycle,time_ns,footprint,rss,cpu_ns,interrupts,idle_wakes,energy_nj,child_cpu_ns")
+        sampleGlint("island", 0)
+        for cycle in 1...50 {
+            weak var released: DashboardView?
+            openProbe()
+            released = dashboard
+            try await Task.sleep(for: .milliseconds(580))
+            precondition(panel.frame.maxY == small.maxY && panel.frame.height > small.height)
+            precondition(container.layer?.mask == nil && islandIcon == nil && dashboard != nil)
+            precondition(dashboard?.button(for: notch.displayed!)?.alphaValue == 1)
+            panel.cancelOperation(nil)
+            try await Task.sleep(for: .milliseconds(440))
+            checkClosed()
+            guard released == nil else { print("FAIL retained dashboard", cycle); exit(3) }
+            sampleGlint("island", Int32(cycle))
+        }
+    }
+}

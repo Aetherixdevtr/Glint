@@ -2,7 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$(mktemp -d "${TMPDIR:-/tmp}/glint-binary.XXXXXXXX")"
-trap 'rm -rf -- "$root"' EXIT
+cleanup() {
+  if [[ -n "${mounted:-}" ]]; then hdiutil detach "$root/volume" || return 1; fi
+  rm -rf -- "$root"
+}
+trap cleanup EXIT
+mounted=""
 unset SSH_AUTH_SOCK GLINT_TEST_BUILD GLINT_TEST_VERSION
 for key in release other; do
   ssh-keygen -q -t ed25519 -N '' -C fixture -f "$root/$key"
@@ -17,6 +22,31 @@ head -c 500 "$root/good.zip" > "$root/truncated.zip"
 ssh-keygen -Y sign -f "$root/release" -n glint-archive "$root/good.zip"
 ssh-keygen -Y sign -f "$root/other" -n glint-archive "$root/wrong.zip"
 cp "$root/good.zip.sig" "$root/truncated.zip.sig"
+# Optional bounded scratch volume. Never fill the host filesystem or the user's installation.
+if [[ "${1:-}" == --low-space ]]; then
+  hdiutil create -size 128m -fs APFS -volname GlintFixture "$root/fixture.dmg"
+  mkdir "$root/volume"
+  hdiutil attach -nobrowse -noautoopen -mountpoint "$root/volume" "$root/fixture.dmg"
+  mounted=1
+  [[ "$(stat -f %d "$root/volume")" != "$(stat -f %d "$root")" ]]
+  ditto "$root/live" "$root/volume/live"
+  free_kb=$(df -k "$root/volume" | awk 'END { print $4 }')
+  (( free_kb > 2048 && free_kb <= 131072 ))
+  # APFS metadata consumes space beyond df's estimate. Leave room for directory entries.
+  /usr/bin/python3 - "$root/volume/padding" <<'PYTHON'
+import errno, os, sys
+with open(sys.argv[1], "xb", buffering=0) as f:
+    try:
+        for _ in range(2048):
+            f.write(bytes(65536))
+        raise RuntimeError("scratch volume larger than expected")
+    except OSError as error:
+        if error.errno != errno.ENOSPC or f.tell() < 2097152:
+            raise
+        f.truncate(f.tell() - 1048576)
+        os.fsync(f.fileno())
+PYTHON
+fi
 cat > "$root/main.swift" <<'SWIFT'
 import Foundation
 let root = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
@@ -36,6 +66,23 @@ func reject(_ name: String, _ requested: ReleaseVersion, keeping current: Releas
     try Installation.validate(app, version: current, channel: "binary")
     let contents = try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path)
     precondition(contents == ["Glint.app"])
+}
+let volume = root.appendingPathComponent("volume")
+if FileManager.default.fileExists(atPath: volume.path) {
+    let limited = volume.appendingPathComponent("live/Glint.app")
+    let archive = root.appendingPathComponent("good.zip")
+    try Installation.validate(limited, version: base, channel: "binary")
+    do {
+        try Installation.applyArchive(archive, version: next, signer: signer, destination: limited)
+        fatalError("Expected insufficient space")
+    } catch UpdateFailure.unpack, UpdateFailure.diskFull {}
+    try Installation.validate(limited, version: base, channel: "binary")
+    let files = try FileManager.default.contentsOfDirectory(atPath: limited.deletingLastPathComponent().path)
+    precondition(files == ["Glint.app"])
+    try FileManager.default.removeItem(at: volume.appendingPathComponent("padding"))
+    try Installation.applyArchive(archive, version: next, signer: signer, destination: limited)
+    try Installation.validate(limited, version: next, channel: "binary")
+    print("PASS low disk, intact base, staging cleanup, retry")
 }
 try reject("wrong", next, keeping: base)
 try reject("truncated", next, keeping: base)

@@ -7,8 +7,19 @@ final class DashboardView: NSView {
     private let tray: ServiceTray
     var resized: (() -> Void)?
     var selectionChanged: (() -> Void)?
+    var closing = false {
+        didSet {
+            if closing { stopTimer() }
+            updateMotion()
+        }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        closing ? nil : super.hitTest(point)
+    }
+
     private var isVisible: Bool {
-        window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor
+        !closing && window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor
     }
     private var motion: Bool {
         isVisible
@@ -177,8 +188,8 @@ final class DashboardView: NSView {
     }
 
     @objc private func select(_ sender: NSButton) {
-        guard services.groups.indices.contains(sender.tag) else { return }
-        selected = services.groups[sender.tag]
+        guard !closing, initialGroups == services.groups, initialGroups.indices.contains(sender.tag) else { return }
+        selected = initialGroups[sender.tag]
         selectionChanged?()
         page = 0
         update(force: true)
@@ -205,6 +216,7 @@ final class DashboardView: NSView {
     }
 
     func update(force: Bool = false) {
+        guard !closing, initialGroups == services.groups else { stopTimer(); return }
         if let selected, !services.groups.contains(selected) { self.selected = services.groups.first }
         for (button, assistant) in zip(buttons, services.groups) {
             button.setAccessibilityValue(assistant == selected ? "Seçili" : "")

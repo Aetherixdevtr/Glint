@@ -54,3 +54,30 @@ private func waitForCompletion(_ controller: UpdateController) async throws {
     controller.install()
     #expect(controller.notes != nil && !controller.canInstall && !controller.busy && !controller.installed)
 }
+
+@MainActor @Test func diskFullKeepsOfferAndAllowsRetry() async throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let next = try #require(ReleaseVersion("0.2.1"))
+    let full = POSIXError(.ENOSPC)
+    #expect(UpdateFailure.reporting(full, fallback: .fetch) == .diskFull)
+    #expect(UpdateFailure.reporting(NSError(domain: NSCocoaErrorDomain, code: 512,
+                                          userInfo: [NSUnderlyingErrorKey: full]), fallback: .fetch) == .diskFull)
+    #expect(UpdateFailure.reporting(URLError(.networkConnectionLost), fallback: .fetch) == .fetch)
+    var attempts = 0
+    let controller = UpdateController(version: "0.2.0", installation: nil, defaults: defaults,
+                                      latest: { next }, upgrade: { _ in
+        attempts += 1
+        if attempts == 1 { throw CocoaError(.fileWriteOutOfSpace) }
+    })
+    controller.check()
+    try await waitForCompletion(controller)
+    controller.install()
+    try await waitForCompletion(controller)
+    #expect(controller.status == UpdateFailure.diskFull.localizedDescription)
+    #expect(controller.canInstall && !controller.installed)
+    controller.install()
+    try await waitForCompletion(controller)
+    #expect(attempts == 2 && controller.installed)
+}

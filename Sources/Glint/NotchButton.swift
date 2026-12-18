@@ -173,6 +173,7 @@ final class NotchButton: NSButton {
         surface.appearance = NSAppearance(named: .darkAqua)
         glassHost.addSubview(surface)
         glass = surface
+        needsLayout = true
     }
 
     @objc func updateMotion() {
@@ -182,6 +183,7 @@ final class NotchButton: NSButton {
         effects.animate(moving && !useEdge)
         edge.animate(moving && useEdge)
         let state: Activity = expanded ? .idle : activity
+        (useEdge ? effects.layer : edge.body)?.removeAnimation(forKey: "permission")
         state.applyMotion(to: useEdge ? edge.body : effects.layer, animate: moving)
     }
 

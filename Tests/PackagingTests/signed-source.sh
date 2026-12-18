@@ -34,7 +34,16 @@ let app = stage.appendingPathComponent("Glint.app")
 try Installation.validate(app, version: version, channel: "source")
 precondition(ReleaseSigner.installed(in: app) == signer)
 let old = root.appendingPathComponent("Glint.app")
-try FileManager.default.createDirectory(at: old, withIntermediateDirectories: false)
+try FileManager.default.copyItem(at: app, to: old)
+let prior = try old.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+do {
+    try Installation.replaceIfNewer(app, destination: old, version: version, channel: "source", signer: signer)
+    fatalError("Source replay accepted")
+} catch UpdateFailure.trust {}
+let after = try old.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+precondition(prior != nil && prior?.isEqual(after) == true)
+try Installation.validate(old, version: version, channel: "source")
+print("PASS source replay rejected, installed bundle untouched")
 try Installation.swap(app, old)
 try Installation.validate(old, version: version, channel: "source")
 print("Signed local source, staged build and atomic swap OK")

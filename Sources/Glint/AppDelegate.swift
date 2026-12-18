@@ -99,15 +99,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         services.stopAll()
     }
 
-    @objc private func placeNotch() {
+    @objc private func placeNotch() { layoutNotch(on: NSScreen.screens) }
+
+    private func layoutNotch(on screens: [NSScreen]) {
+        let target = screens.first(where: { $0.displayID == selectedDisplay }) ?? screens.first
+        if target == nil { detachDashboard() }
         if let closing {
+            clearIslandAnimations()
             closing.removeFromSuperview()
             self.closing = nil
             notch.expanded = false
-            clearIslandAnimations()
         }
-        let screens = NSScreen.screens
-        guard let screen = screens.first(where: { $0.displayID == selectedDisplay }) ?? screens.first else {
+        guard let screen = target else {
+            updateVisibleServices()
             panel.orderOut(nil)
             return
         }
@@ -116,6 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   leftArea: screen.auxiliaryTopLeftArea,
                                   rightArea: screen.auxiliaryTopRightArea)
         var frame = layout.frame
+        let changedScreen = compactSize != frame.size || notch.wrapsCamera != layout.wrapsCamera
+            || screen.backingScaleFactor != panel.backingScaleFactor
         compactSize = frame.size
         notch.headerHeight = frame.height
         notch.wrapsCamera = layout.wrapsCamera
@@ -127,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dashboard.setFrameOrigin(NSPoint(x: (frame.width - dashboard.bounds.width) / 2,
                                              y: notch.headerHeight))
         }
-        if frame != panel.frame { clearIslandAnimations() }
+        if changedScreen || frame != panel.frame { clearIslandAnimations() }
         panel.setFrame(frame, display: false)
         notch.frame = container.bounds
         notch.needsLayout = true
@@ -171,9 +177,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings?.updatePermissions()
         settings?.updateTaskLabels()
         settings?.updateToday()
-        if let dashboard, dashboard.initialGroups != services.groups {
-            collapse()
-            return
+        // Never animate out data from a provider whose access has just been revoked.
+        if let view = dashboard ?? closing, view.initialGroups != services.groups {
+            detachDashboard()
+            placeNotch()
         }
         if notch.glassPanel != services.glass { notch.glassPanel = services.glass }
         dashboard?.update()
@@ -222,6 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if closing != nil { placeNotch() }
             view = DashboardView(selected: notch.displayed, services: services)
         }
+        view.closing = false
         view.selectionChanged = { [weak self] in self?.updateVisibleServices() }
         view.resized = { [weak self] in self?.placeNotch() }
         view.options.target = self
@@ -245,18 +253,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in self?.collapse() }
     }
 
-    private func collapse() {
+    private func detachDashboard() {
         guard let dashboard else { return }
         if let outsideClick { NSEvent.removeMonitor(outsideClick) }
         outsideClick = nil
         if let localClick { NSEvent.removeMonitor(localClick) }
         localClick = nil
+        dashboard.closing = true
+        dashboard.selectionChanged = nil
         dashboard.resized = nil
         closing = dashboard
         self.dashboard = nil
         panel.resignKey()
         panel.expanded = false
+    }
+
+    private func collapse() {
+        guard let dashboard else { return }
+        detachDashboard()
         synchronize()
+        guard closing === dashboard else { return }
         animateIsland(dashboard, opening: false)
     }
 
@@ -270,6 +286,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Reverse an interrupted transition from the visible geometry, without resizing the window.
         let full = container.bounds.size
         let previous = (root.mask as? CAShapeLayer)?.presentation()?.path?.boundingBox.size
+        if !opening, root.mask != nil, previous == nil {
+            finishIslandTransition()
+            return
+        }
         let start = previous ?? (opening ? compactSize : full)
         let end = opening ? full : compactSize
         let duration = opening ? 0.46 : 0.32
@@ -308,6 +328,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mask.path = paths.last
         root.mask = mask
         mask.add(motion, forKey: "island")
+        if let icon = islandIcon, icon.service != notch.displayed {
+            icon.finish()
+            islandIcon = nil
+        }
         if islandIcon == nil {
             islandIcon = IslandIcon(notch: notch, dashboard: view, container: container, compactWidth: compactSize.width)
         }
@@ -353,8 +377,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch.overlay.removeAnimation(forKey: "islandFade")
         notch.compactOverlay.removeAnimation(forKey: "islandFade")
         notch.compactOverlay.contents = nil
-        dashboard?.layer?.removeAnimation(forKey: "islandFade")
-        dashboard?.layer?.removeAnimation(forKey: "islandFold")
+        (dashboard ?? closing)?.layer?.removeAnimation(forKey: "islandFade")
+        (dashboard ?? closing)?.layer?.removeAnimation(forKey: "islandFold")
     }
 
     private func finishIslandTransition() {
