@@ -38,7 +38,9 @@ jobs:
           fi
           export DEVELOPER_DIR="$xcode/Contents/Developer"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          xcodebuild -version
+          # Source updates start with a clean environment without DEVELOPER_DIR.
+          sudo xcode-select --switch "$DEVELOPER_DIR"
+          env -u DEVELOPER_DIR xcodebuild -version
           swift_version="$(swift --version)"
           echo "$swift_version"
           grep -q 'Swift version 6\.' <<< "$swift_version"
