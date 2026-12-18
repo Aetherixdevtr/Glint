@@ -208,22 +208,28 @@ final class NotchButton: NSButton {
         drawHeader(overlay, width: bounds.width, opened: expanded)
     }
 
-    func prepareCompactHeader(width: CGFloat) {
+    func prepareCompactHeader(width: CGFloat, movingIcon: Bool) {
         compactOverlay.frame = CGRect(x: (bounds.width - width) / 2, y: 0, width: width, height: headerHeight)
-        drawHeader(compactOverlay, width: width, opened: false)
+        drawHeader(compactOverlay, width: width, opened: false, movingIcon: movingIcon)
     }
 
-    private func drawHeader(_ overlay: CALayer, width: CGFloat, opened: Bool) {
-        let side: CGFloat = effect == .orb ? 23 : min(28, headerHeight - 6)
+    var compactIconSize: CGFloat { effect == .orb ? 23 : min(28, headerHeight - 6) }
+
+    func compactIconX(width: CGFloat) -> CGFloat {
+        wrapsCamera ? 34 : width / 2 - (showsLimit && displayed != nil ? 23 : 0)
+    }
+
+    private func drawHeader(_ overlay: CALayer, width: CGFloat, opened: Bool, movingIcon: Bool = false) {
+        let side = compactIconSize
         let icon = opened ? nil : displayed?.brand.compactLogo()
         let size = CGSize(width: width, height: headerHeight)
         let camera = wrapsCamera
         let label = !opened && showsLimit && displayed != nil
             ? (percentage.map { "%\($0)" } ?? "—") : nil
+        let center = compactIconX(width: width)
         let symbols = NSImage(size: size, flipped: false) { rect in
             let r = rect.midY
-            let center = opened ? 29 : camera ? 34 : rect.midX - (label == nil ? 0 : 23)
-            if let icon {
+            if let icon, !movingIcon {
                 let scale = side / max(1, icon.size.width, icon.size.height)
                 let width = (icon.size.width * scale).rounded()
                 let height = (icon.size.height * scale).rounded()
@@ -235,7 +241,7 @@ final class NotchButton: NSButton {
                 shadow.set()
                 icon.draw(in: target)
                 NSGraphicsContext.restoreGraphicsState()
-            } else {
+            } else if !opened && !movingIcon {
                 let path = NSBezierPath()
                 path.move(to: NSPoint(x: 0, y: -9))
                 for _ in 0..<4 {
@@ -248,11 +254,6 @@ final class NotchButton: NSButton {
                 NSColor.white.setFill()
                 path.fill()
                 NSBezierPath(ovalIn: NSRect(x: center + 5, y: r + 5, width: 3, height: 3)).fill()
-            }
-            if opened && !camera {
-                ("Glint" as NSString).draw(at: NSPoint(x: 44, y: r - 8.5), withAttributes: [
-                    .font: NSFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: NSColor.white
-                ])
             }
             if let label {
                 let shadow = NSShadow()
@@ -269,7 +270,7 @@ final class NotchButton: NSButton {
             }
             guard opened else { return true }
             let tilt: CGFloat = -1.5
-            let x = rect.maxX - 29
+            let x = camera ? rect.maxX - 29 : rect.midX
             let arrow = NSBezierPath()
             arrow.move(to: NSPoint(x: x - 3.5, y: r + tilt))
             arrow.line(to: NSPoint(x: x, y: r - tilt))

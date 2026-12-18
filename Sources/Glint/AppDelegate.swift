@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastFocused: Assistant?
     private var dashboard: DashboardView?
     private var closing: DashboardView?
+    private var islandIcon: IslandIcon?
     private var compactSize = CGSize.zero
     private var outsideClick: Any?
     private var localClick: Any?
@@ -279,10 +280,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             func step(_ x: CGFloat) -> CGFloat { 1 - (1 + x) * exp(-x) }
             return step(t * rate) / step(rate)
         }
+        let initialProgress = (start.height - compactSize.height) / max(1, full.height - compactSize.height)
+        let progress: [CGFloat] = (0...40).map { index in
+            let t = CGFloat(index) / 40
+            let travel = opening ? response(t, 7) : t * t * (3 - 2 * t)
+            return initialProgress + ((opening ? 1 : 0) - initialProgress) * travel
+        }
         let paths: [CGPath] = (0...40).map { index in
             let t = CGFloat(index) / 40
-            let width = start.width + (end.width - start.width) * response(t, opening ? 10 : 7)
-            let height = start.height + (end.height - start.height) * response(t, opening ? 7 : 9)
+            let widthTravel = opening ? response(t, 10) : 1 - response(1 - t, 6)
+            let width = start.width + (end.width - start.width) * widthTravel
+            let height = compactSize.height + (full.height - compactSize.height) * progress[index]
             var offset = CGAffineTransform(translationX: (full.width - width) / 2, y: 0)
             return EdgeLight.outline(in: CGRect(x: 0, y: 0, width: width, height: height)).copy(using: &offset)!
         }
@@ -300,7 +308,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mask.path = paths.last
         root.mask = mask
         mask.add(motion, forKey: "island")
-        notch.prepareCompactHeader(width: compactSize.width)
+        if islandIcon == nil {
+            islandIcon = IslandIcon(notch: notch, dashboard: view, container: container, compactWidth: compactSize.width)
+        }
+        islandIcon?.move(progress: progress, duration: duration)
+        notch.prepareCompactHeader(width: compactSize.width, movingIcon: islandIcon != nil)
         func fade(_ layer: CALayer, compact: Bool = false) {
             let appearing = opening != compact
             let animation = CABasicAnimation(keyPath: "opacity")
@@ -317,14 +329,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fade(content)
 
         // Pull the dashboard towards the top centre as it folds away.
-        let scale: CGFloat = 0.72
+        let scale: CGFloat = 0.9
         let dx = (0.5 - content.anchorPoint.x) * view.bounds.width * (1 - scale)
-        let dy = -content.anchorPoint.y * view.bounds.height * (1 - scale) - 14
+        let dy = -content.anchorPoint.y * view.bounds.height * (1 - scale) - 8
         let folded = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1)
         let spring = CASpringAnimation(keyPath: "transform")
         spring.mass = 1
         spring.stiffness = opening ? 290 : 430
-        spring.damping = opening ? 24 : 38
+        spring.damping = opening ? 29 : 38
         spring.fromValue = previous == nil ? (opening ? folded : CATransform3DIdentity) : content.presentation()?.transform
         spring.toValue = opening ? CATransform3DIdentity : folded
         spring.duration = duration
@@ -335,6 +347,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func clearIslandAnimations() {
+        islandIcon?.finish()
+        islandIcon = nil
         container.layer?.mask = nil
         notch.overlay.removeAnimation(forKey: "islandFade")
         notch.compactOverlay.removeAnimation(forKey: "islandFade")

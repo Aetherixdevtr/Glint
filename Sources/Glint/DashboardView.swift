@@ -18,6 +18,11 @@ final class DashboardView: NSView {
     private let services: Services
     let initialGroups: [Assistant]
     private var buttons: [NSButton] = []
+    func button(for service: Assistant) -> NSButton? {
+        guard let index = initialGroups.firstIndex(of: service.quotaSource) else { return nil }
+        return buttons[index]
+    }
+
     private var timer: Timer?
     private(set) var selected: Assistant?
     private var page = 0
