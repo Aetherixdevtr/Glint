@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 public enum ClaudeSource: String, Sendable {
-    case automatic, cli, desktop
+    case automatic, cli, desktop, usage
 
     public var includesCLI: Bool { self != .desktop }
     public var includesDesktop: Bool { self != .cli }
@@ -54,6 +54,8 @@ public enum ServicePrivacy {
         return (value as? String).flatMap(AntigravitySource.init(rawValue:))
     }
 
+    public static var isDevelopment: Bool { appDomain == "com.cetinhasan.Glint.dev" }
+
     public static let claudeSourceKey = "consent.claude.source.v1"
 
     public static func claudeSource(domain: String = appDomain) -> ClaudeSource? {
@@ -79,6 +81,10 @@ public enum ServicePrivacy {
             "TMPDIR": FileManager.default.temporaryDirectory.path,
             "LANG": "en_US.UTF-8"
         ]
+        if service == .claude {
+            values["DISABLE_AUTOUPDATER"] = "1"
+            values["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
+        }
         if service == .antigravity { values["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true" }
         return values
     }
@@ -89,6 +95,9 @@ public enum ServicePrivacy {
         let team: String
         let identifier: String
         switch service {
+        case .claude:
+            team = "Q6L2SF6YDW"
+            identifier = "com.anthropic.claude-code"
         case .codex:
             team = "2DC432GLL2"
             identifier = "codex"

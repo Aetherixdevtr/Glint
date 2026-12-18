@@ -83,7 +83,7 @@ A separate CLI is optional when a supported desktop source is available. Sign in
 | Quota group | Desktop source | Other supported source | Task events |
 | --- | --- | --- | --- |
 | ChatGPT | Compatible Codex helper bundled with ChatGPT for Mac | Signed Codex app-server | Codex |
-| Claude | Recent local usage record from Claude Desktop | Claude Code status line | Claude Code |
+| Claude | Recent local usage record from Claude Desktop | Claude Code status line or opt-in `Desktop + /usage` (online) | Claude Code |
 | Antigravity | Local quota service while the desktop app is running | Signed `agy` CLI | Antigravity |
 | Grok | Saved weekly usage from Grok Bot | Signed `agent-host` | Cursor / Grok Build |
 

@@ -395,6 +395,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
                 case .automatic: detail = "Otomatik · Desktop ve Claude Code"
                 case .desktop: detail = "Desktop · Yerel kota kaydı"
                 case .cli: detail = "CLI · Claude Code durum satırı"
+                case .usage: detail = "Desktop + Claude Code /usage"
                 case nil: detail = "Kaynak seç"
                 }
             } else if service == .grok {
@@ -602,11 +603,12 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
 
         Desktop deneysel. Çerez veya Anahtar Zinciri gerekmez. Hesap değiştiğinde önceki kayıt 15 dakika görünebilir.
 
-        Claude Code bağlantısını sonraki ekranda kurabilirsin. Kota için desteklenen bir plan ve ilk yanıttan sonra gelen kullanım verisi gerekir.
+        Desktop + /usage, yerel veri güncel değilse izninle çevrimiçi sorgu yapar. Durum satırı bağlantısı gerekmez.
         """
         sheet.addButton(withTitle: "Otomatik")
         sheet.addButton(withTitle: "Yalnızca Desktop")
         sheet.addButton(withTitle: "Yalnızca Claude Code")
+        sheet.addButton(withTitle: "Desktop + /usage…")
         sheet.addButton(withTitle: "Vazgeç").keyEquivalent = "\u{1b}"
         sheet.beginSheetModal(for: self) { [weak self] response in
             guard let self else { return }
@@ -615,6 +617,23 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             case .alertFirstButtonReturn: source = .automatic
             case .alertSecondButtonReturn: source = .desktop
             case .alertThirdButtonReturn: source = .cli
+            case NSApplication.ModalResponse(rawValue: 1003):
+                let consent = NSAlert()
+                consent.messageText = "Claude Code ile çevrimiçi kota sorgulansın mı?"
+                consent.informativeText = """
+                Desktop kaydı ve durum satırı güncel değilse Glint, imzalı Claude Code (2.1 serisi, en az 2.1.340) ile en sık 5 dakikada bir /usage çalıştırır. Claude Code, açık oturumunla Anthropic’e bağlanır. Desktop hesabın farklı olabilir.
+
+                Glint yalnızca kalan hakları ve yenilenme zamanlarını işler. Kapatmak için başka bir kaynak seç veya kota takibini kapat.
+                """
+                consent.addButton(withTitle: "İzin ver")
+                consent.addButton(withTitle: "Vazgeç").keyEquivalent = "\u{1b}"
+                consent.beginSheetModal(for: self) { [weak self] result in
+                    guard let self, result == .alertFirstButtonReturn else { return }
+                    self.services.selectClaude(.usage)
+                    self.reload()
+                    next?()
+                }
+                return
             default: return
             }
             if services.claudeSource != source { services.selectClaude(source) }

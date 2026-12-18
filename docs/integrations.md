@@ -40,7 +40,7 @@ The local helper receives agent hook payloads that can include private text. Onl
 | ChatGPT | Signed Codex app-server, including the helper bundled with ChatGPT for Mac. Uses account/rateLimits/read. |
 | Antigravity | Local Desktop quota summary, with optional fallback to the signed agy usage --json tool |
 | Grok | Signed agent-host usage --json, with optional fallback to Grok Bot’s local weekly usage record. |
-| Claude | Claude Desktop usage cache, Claude Code status line, or automatic fallback |
+| Claude | Claude Desktop usage cache, Claude Code status line, or optional online `/usage` fallback |
 
 Glint shows one quota per group and tracks focus separately. [OpenAI shared usage](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) depends on the plan and rollout. [Cursor and Grok](https://cursor.com/en-US/pricing) share included Grok usage on eligible plans. The panel shows the quota from the selected source. A different desktop account, separate model limit or third-party charge can differ. Glint never adds the two percentages together.
 
@@ -52,9 +52,10 @@ For Antigravity choose **Servisler → Antigravity → Kaynak**. **Otomatik** as
 
 The Desktop integration uses the app’s local quota service, which can change between releases. Glint checks the registered process and its loopback listener, and does not follow redirects. The panel labels the responding source. Accounts may differ between Desktop and CLI. If both sources are unavailable, the panel shows the last in-memory reading with its time until each known reset. Unknown reset times expire after 15 minutes. Only fresh readings can trigger quota alerts.
 
-Under **Servisler → Claude → Kaynak**, choose **Otomatik**, **Yalnızca Desktop** or **Yalnızca Claude Code**. Existing permissions retain their original scope.
+Under **Servisler → Claude → Kaynak**, choose **Otomatik**, **Yalnızca Desktop**, **Yalnızca Claude Code** or **Desktop + /usage**. Existing permissions retain their original scope.
 
 - **Otomatik** uses a fresh Desktop record first, then a fresh Claude Code reading if available. The panel names the selected source. Values from the two sources are never added together.
+- **Desktop + /usage** requires separate consent. When neither local source is fresh, Glint runs the signed native Claude Code CLI (2.1.340 or later in the 2.1 series) at most once every five minutes while running. The CLI contacts Anthropic using its own login, which may differ from Desktop. Glint reads only session and weekly totals and reset times. No status-line installation is required. Switch sources to stop online checks.
 - **Desktop** watches for local cache changes. Glint cannot force Claude to refresh. An absent date, multiple recent workspaces or an incompatible record may leave no usable reading. A single cached reading may still reflect the previous account for up to 15 minutes.
 - **Claude Code** uses the [status line](https://code.claude.com/docs/en/statusline). Choose **Servisler → Claude Code bağlantısı → Bağla** to add a command to `~/.claude/settings.json`. An existing status line is preserved. Use **Komutu kopyala** to forward a copy of the input from a custom script and discard Glint’s output. Restart Claude Code in a trusted directory. Availability depends on plan and response data. The same sheet can remove this installation’s command. Task tracking and quotas have independent controls.
 

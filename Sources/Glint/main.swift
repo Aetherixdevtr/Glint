@@ -19,6 +19,29 @@ if CommandLine.arguments.contains("--check-tasks") {
     exit(0)
 }
 
+if ServicePrivacy.isDevelopment, CommandLine.arguments.dropFirst().first == "--check-claude-fixture" {
+    let fixture = #"{"type":"assistant","usage_report":{"rate_limits":{"limits":[{"kind":"session","percent":30,"resets_at":"2099-01-01T00:00:00Z"},{"kind":"weekly_all","percent":75,"resets_at":null}]}}}"#
+    var state = ClaudeQuotaState()
+    let now = Date()
+    state.updateDesktop(nil, now: now)
+    guard state.needsUsage(for: .usage, now: now, lastAttempt: nil),
+          let reading = ClaudeUsage.parse(Data(fixture.utf8), now: now) else { exit(1) }
+    state.updateUsage(reading)
+    let sample = state.current(for: .usage, now: now)
+    guard sample?.source == .usage, sample?.reading.current(at: now).map({ $0.remaining }) == [70, 25],
+          !state.needsUsage(for: .usage, now: now, lastAttempt: now) else { exit(1) }
+    print("Claude fixture passed: session, weekly, cooldown")
+    exit(0)
+}
+
+if ServicePrivacy.isDevelopment, CommandLine.arguments.dropFirst().first == "--check-claude-usage" {
+    guard ServicePrivacy.claudeSource() == .usage else { print("Claude usage disabled"); exit(1) }
+    let reading = QuotaRequest().readClaudeUsage(candidates: QuotaSource.candidates(.claude))
+    let limits = reading?.current(at: Date()) ?? []
+    print("Claude usage periods", limits.count, "with reset", limits.filter { $0.reset != nil }.count)
+    exit(limits.isEmpty ? 1 : 0)
+}
+
 if CommandLine.arguments.contains("--check-claude-desktop") {
     guard ServicePrivacy.claudeSource()?.includesDesktop == true else { print("Desktop disabled"); exit(1) }
     let snapshot = ClaudeDesktopCache.read(cancelled: { false })

@@ -302,9 +302,11 @@ final class DashboardView: NSView {
             if services.busy.contains(selected) { message = "Kota bilgisi alınıyor…" }
             else if !ServicePrivacy.permits(selected) { message = "Servisler’den kota izni ver." }
             else if selected == .claude {
-                message = services.claudeSource == .cli
-                    ? "Claude Code verisi bekleniyor."
-                    : "Claude’dan güncel kota bekleniyor."
+                switch services.claudeSource {
+                case .usage: message = "Claude Code girişini ve sürümünü kontrol et."
+                case .cli: message = "Claude Code verisi bekleniyor."
+                default: message = "Claude’dan güncel kota bekleniyor."
+                }
             }
             else if selected == .grok { message = "Grok kullanım verisi alınamadı." }
             else if selected == .antigravity {
@@ -352,12 +354,13 @@ final class DashboardView: NSView {
             switch services.claudeSource {
             case .automatic: status = "Otomatik · Veri yok"
             case .desktop: status = "Desktop · Veri yok"
+            case .usage: status = "Claude Code · /usage"
             default: status = "CLI · Durum satırı"
             }
         }
         else if services.failed.contains(selected) { status = "Veri yok" }
         if selected == .claude, let reading {
-            let source = services.claudeReadingSource == .desktop ? "Desktop" : "CLI"
+            let source = services.claudeReadingSource == .desktop ? "Desktop" : (services.claudeReadingSource == .usage ? "/usage" : "CLI")
             status = lastRows.isEmpty ? "Güncel veri yok" : source + " · " + reading.time.formatted(date: .omitted, time: .shortened)
         }
         if selected == .antigravity || selected == .grok, let reading, !lastRows.isEmpty {

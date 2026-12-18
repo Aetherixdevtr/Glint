@@ -80,7 +80,7 @@ Beş saatlik kotanın %72’si, haftalık kotanın %46’sı kaldıysa çentikte
 | Servis | Masaüstü kaynağı | Diğer kaynak | Görev takibi |
 | --- | --- | --- | --- |
 | ChatGPT | Mac uygulamasıyla gelen uyumlu Codex yardımcısı | İmzalı Codex app-server | Codex |
-| Claude | Claude Desktop’ın güncel yerel kota kaydı | Claude Code durum satırı | Claude Code |
+| Claude | Claude Desktop’ın güncel yerel kota kaydı | Claude Code durum satırı veya isteğe bağlı `Desktop + /usage` (çevrimiçi) | Claude Code |
 | Antigravity | Açık masaüstü uygulamasının yerel kota servisi | İmzalı `agy` aracı | Antigravity |
 | Grok | Grok Bot’un kaydettiği haftalık kota | İmzalı `agent-host` aracı | Cursor / Grok Build |
 

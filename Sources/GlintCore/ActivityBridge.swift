@@ -280,7 +280,7 @@ struct ActivityEndpoint: Sendable {
         guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, size) == size,
               let base = String(bytes: buffer.dropLast().map(UInt8.init(bitPattern:)), encoding: .utf8),
               base.first == "/", base.last == "/" else { return nil }
-        return Self(directory: base + "glint.activity.v1")
+        return Self(directory: base + (ServicePrivacy.isDevelopment ? "glint.dev.activity.v1" : "glint.activity.v1"))
     }
 
     func validDirectory() -> Bool { validItem(at: directory, type: S_IFDIR, permissions: 0o700) }

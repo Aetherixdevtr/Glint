@@ -31,6 +31,7 @@ final class Services: NSObject {
     private var desktopAccount: Int?
     private(set) var claudeReadingSource: ClaudeSource?
     private var claudeQuota = ClaudeQuotaState()
+    private var lastUsageAttempt: Date?
     private var desktopWatcher: ClaudeDesktopCache.Watch?
     private var desktopRefresh: Task<Void, Never>?
     private var desktopCacheChanged = false
@@ -133,7 +134,7 @@ final class Services: NSObject {
         claudeListener = ClaudeBridge.listen { [weak self] reading in
             guard let self, let mode = self.claudeSource, mode.includesCLI else { return }
             self.claudeQuota.updateCLI(reading)
-            if mode == .automatic, !self.claudeQuota.desktopChecked
+            if mode.includesDesktop, !self.claudeQuota.desktopChecked
                 || self.claudeQuota.current(for: mode, now: Date())?.source == .desktop { return }
             self.presentClaude()
         }
@@ -178,6 +179,20 @@ final class Services: NSObject {
                 }
             }
         }
+    }
+
+    private func finishClaude(_ request: QuotaRequest, mode: ClaudeSource, usage: Reading?) {
+        guard requests[.claude] === request else { return }
+        guard running, claudeSource == mode, !request.isCancelled else { stop(.claude); return }
+        requests[.claude] = nil
+        if let usage, mode == .usage { claudeQuota.updateUsage(usage) }
+        let now = Date()
+        let current = claudeQuota.current(for: mode, now: now)
+        quotaSchedules[.claude]?.finish(at: now, succeeded: current?.source == .desktop || (mode == .usage && current != nil))
+        let rescan = desktopCacheChanged
+        desktopCacheChanged = false
+        presentClaude()
+        if rescan { refresh(.claude, cacheChanged: true) }
     }
 
     private func presentClaude() {
@@ -324,21 +339,25 @@ final class Services: NSObject {
                 let inspection = ClaudeDesktopCache.inspect(cancelled: { request.isCancelled })
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.requests[service] === request else { return }
-                    self.requests[service] = nil
                     guard let mode, self.claudeSource == mode, mode.includesDesktop else {
                         self.stop(service)
                         return
                     }
                     let watchChanged = self.desktopWatcher?.update(files: inspection?.files ?? []) == true
-                    let needsRefresh = self.desktopCacheChanged || watchChanged
-                    self.desktopCacheChanged = false
+                    self.desktopCacheChanged = self.desktopCacheChanged || watchChanged
                     let now = Date()
-                    let snapshot = inspection?.snapshot
-                    self.claudeQuota.updateDesktop(snapshot, now: now)
-                    let currentDesktop = snapshot?.reading.map { !$0.current(at: now).isEmpty } ?? false
-                    self.quotaSchedules[service]?.finish(at: now, succeeded: currentDesktop)
-                    self.presentClaude()
-                    if needsRefresh { self.refresh(.claude, cacheChanged: true) }
+                    self.claudeQuota.updateDesktop(inspection?.snapshot, now: now)
+                    if self.claudeQuota.needsUsage(for: mode, now: now, lastAttempt: self.lastUsageAttempt) {
+                        self.lastUsageAttempt = now
+                        self.worker.async { [weak self] in
+                            let usage = request.readClaudeUsage(candidates: QuotaSource.candidates(.claude))
+                            DispatchQueue.main.async { [weak self] in
+                                self?.finishClaude(request, mode: mode, usage: usage)
+                            }
+                        }
+                    } else {
+                        self.finishClaude(request, mode: mode, usage: nil)
+                    }
                 }
             }
             return
@@ -466,7 +485,7 @@ final class Services: NSObject {
     }
 
     private var claudeDesktopExpiry: Date? {
-        guard !busy.contains(.claude), claudeSource == .automatic, claudeReadingSource == .desktop,
+        guard !busy.contains(.claude), claudeSource?.includesCLI == true, claudeReadingSource == .desktop,
               let reading = readings[.claude] else { return nil }
         let resets = reading.limits.compactMap(\.reset)
         let expiry = min(reading.freshUntil, resets.count == reading.limits.count ? resets.max() ?? .distantFuture : .distantFuture)
@@ -476,7 +495,11 @@ final class Services: NSObject {
     private func nextQuotaRefresh(for service: Assistant, at now: Date) -> Date? {
         guard !busy.contains(service), !waitingForNotificationPermission.contains(service),
               service != .claude || claudeSource?.includesDesktop == true else { return nil }
-        return (quotaSchedules[service] ?? QuotaSchedule()).nextRefresh(at: now, reading: readings[service])
+        let next = (quotaSchedules[service] ?? QuotaSchedule()).nextRefresh(at: now, reading: readings[service])
+        if service == .claude, claudeSource == .usage, claudeReadingSource != .desktop, let lastUsageAttempt {
+            return max(next, lastUsageAttempt.addingTimeInterval(300))
+        }
+        return next
     }
 
     private func quotaDue(_ service: Assistant, at now: Date) -> Bool {

@@ -11,6 +11,15 @@ public struct ClaudeQuotaState {
     private var desktop: Sample?
     private var desktopPending = false
     private var cli: Reading?
+    private var usage: Reading?
+
+    public mutating func updateUsage(_ reading: Reading) { usage = reading }
+
+    public func needsUsage(for mode: ClaudeSource, now: Date, lastAttempt: Date?) -> Bool {
+        guard mode == .usage, desktopChecked, lastAttempt.map({ now.timeIntervalSince($0) >= 300 }) ?? true else { return false }
+        let sample = current(for: mode, now: now)
+        return sample == nil || sample?.source == .usage
+    }
 
     public init() {}
 
@@ -33,8 +42,12 @@ public struct ClaudeQuotaState {
            mode == .desktop || !desktopPending {
             return desktop
         }
-        guard mode.includesCLI, mode != .automatic || desktopChecked,
-              let cli, !cli.current(at: now).isEmpty else { return nil }
+        guard mode.includesCLI, mode == .cli || desktopChecked else { return nil }
+        if mode == .usage, let usage, !usage.current(at: now).isEmpty,
+           cli.map({ $0.time <= usage.time || $0.current(at: now).isEmpty }) ?? true {
+            return Sample(reading: usage, source: .usage, desktopAccount: nil)
+        }
+        guard let cli, !cli.current(at: now).isEmpty else { return nil }
         return Sample(reading: cli, source: .cli, desktopAccount: nil)
     }
 }

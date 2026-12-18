@@ -36,6 +36,12 @@ struct ServicePrivacyTests {
             let env = ServicePrivacy.environment(for: service)
             var allowed: Set<String> = ["HOME", "PATH", "TMPDIR", "LANG"]
             if service == .antigravity { allowed.insert("AGY_CLI_DISABLE_AUTO_UPDATE") }
+            if service == .claude {
+                for key in ["DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] {
+                    allowed.insert(key)
+                    #expect(env[key] == "1")
+                }
+            }
             #expect(Set(env.keys) == allowed)
             #expect(env["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin")
         }
