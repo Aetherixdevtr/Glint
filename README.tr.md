@@ -6,37 +6,37 @@
 
 Glint, Mac ekranının üst kenarında yapay zekâ servislerinin **kalan kullanım hakkını, yenilenme saatlerini ve arka plandaki görevleri** gösterir. Fiziksel çentiği olmayan Mac’lerde ve harici ekranlarda da çalışır.
 
-> v0.2 geliştirme aşamasında. ZIP ve Homebrew Cask yerel olarak deneniyor ve henüz yayımlanmadı. Aşağıdaki DMG v0.1.0 Community sürümüne ait. [v0.2 paketleme](docs/packaging.md).
+**v0.2.0** · Bugün ekranı, ⌘K ile hızlı geçiş, yenilenme geri sayımı, isteğe bağlı düşük kota uyarıları ve imzalı güncellemeler. [Sürüm notları](docs/v0.2-surum-notlari.md)
 
-**[Mac için Glint 0.1.0 indir](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Sürüm notları](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.1.0)
-
-macOS 14 ve üzeri · Apple Silicon ve Intel · Türkçe arayüz · Görsellerde örnek veriler kullanıldı.
+macOS 14 ve üzeri · Apple Silicon ve Intel · Türkçe arayüz
 
 ## Kurulum
 
-### v0.1.0 Community DMG
+### Homebrew
 
-1. Yukarıdaki DMG dosyasını indir. Xcode, Apple Developer üyeliği veya Homebrew gerekmez.
-2. DMG’yi aç, **Glint** simgesini **Uygulamalar** klasörüne sürükle ve disk imajını çıkar.
-3. Glint’i **Uygulamalar** klasöründen aç. Çentik ekranın üst ortasında görünür. Dock’ta simge bulunmaz.
+ZIP ve Homebrew için Xcode gerekmez.
 
-> Bu Community sürümü ad hoc imzalıdır. Developer ID imzası ve Apple noter onayı yoktur. Gatekeeper uygulamayı engelleyebilir. Zararlı yazılım veya hasarlı dosya uyarısı alırsan uygulamayı açma.
+```sh
+brew install --cask aetherixdevtr/tap/glint
+open -a Glint
+```
 
-<details>
-<summary>İndirdiğin dosyayı doğrulama</summary>
+### ZIP
 
-DMG ve SHA-256 dosyalarını İndirilenler klasörüne kaydet. Terminal’de aşağıdaki komutları çalıştır. Dosya yayımlanan sağlama toplamıyla eşleştiğinde <code>OK</code> görürsün.
+[Glint 0.2.0 indir](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sha256) · [İmza](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sig)
+
+Arşivi açıp Glint.app dosyasını `/Applications` veya `~/Applications` klasörüne taşı. Glint’i açtığında simgesi ekranın üst ortasında görünür.
+
+**v0.1’den geçiş** için Glint’i kapatıp eski uygulamayı ZIP’teki kopyayla aynı yerde değiştir. Homebrew’a geçiyorsan önce eski uygulamayı kaldır. Konumu değiştiyse **AI Hub → Görevler** bağlantılarını kontrol et.
+
+> Apple Developer ID imzası ve noter onayı yok. macOS geliştiriciyi doğrulayamazsa yalnızca kaynağa güveniyorsan **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** seçeneğini kullan. Zararlı yazılım veya hasar uyarısı görürsen uygulamayı açma.
+
+ZIP ve SHA-256 dosyasını İndirilenler’e kaydettikten sonra bütünlüğünü kontrol edebilirsin.
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c Glint-0.1.0-community.dmg.sha256
+shasum -a 256 -c Glint-0.2.0.zip.sha256
 ```
-
-</details>
-
-### v0.2 ZIP ve Homebrew Cask
-
-v0.2 yayımlandığında GitHub Releases’taki hazır ZIP, Apple Silicon ve Intel Mac’lerde Xcode gerektirmeden çalışacak. Arşivi açıp `Glint.app` dosyasını `/Applications` veya `~/Applications` klasörüne taşı. Homebrew için planlanan komut `brew install --cask aetherixdevtr/tap/glint`. Şu an ZIP ve Cask yerel test için hazırlanıyor. ZIP’teki uygulama ad hoc imzalıdır. Developer ID imzası ve noter onayı bulunmadığı için Gatekeeper uygulamayı engelleyebilir.
 
 ### Kaynak koddan kurulum
 
@@ -106,7 +106,7 @@ Yerel görev yardımcısına özel metin içeren veriler gelebilir. Glint’e ya
 
 ## Güncelleme ve kaldırma
 
-v0.1.0’dan geçiş elle yapılır. v0.2’de **Ayarlar → Güncellemeler** GitHub’da yeni sürüm arar. Uygulama içinden kurulum için desteklenen konum ve mevcut uygulamaya gömülü bir sürüm açık anahtarı gerekir. ZIP veya Cask kurulumu imzalı ZIP’i doğrulayıp uygulamayı aynı konumda günceller. Kaynak kurulumu imzalı Git etiketini doğruladıktan sonra Xcode ile derler. Geliştirme ağacında üretim anahtarı yoktur. [Güncelleme doğrulaması ve paketleme](docs/packaging.md).
+v0.1.0’dan geçiş elle yapılır. v0.2’de **Ayarlar → Güncellemeler** GitHub’da yeni sürüm arar. Uygulama içinden kurulum için desteklenen konum ve mevcut uygulamaya gömülü bir sürüm açık anahtarı gerekir. ZIP veya Cask kurulumu imzalı ZIP’i doğrulayıp uygulamayı aynı konumda günceller. Kaynak kurulumu imzalı Git etiketini doğruladıktan sonra Xcode ile derler. [Güncelleme doğrulaması ve paketleme](docs/packaging.md).
 
 Glint’i taşımadan veya kaldırmadan önce **Görevler → … → Bağlantıyı kaldır** ile görev komutlarını kaldır. Claude Code durum satırını bağladıysan **Servisler → Claude Code bağlantısı** üzerinden onu da kaldır. Glint’ten çıkıp `/Applications` veya `~/Applications` içindeki uygulamayı yeni konumuna ya da Çöp Sepeti’ne taşı. Cask ile kurduysan uygulamayı ve Homebrew kurulum kaydını `brew uninstall --cask aetherixdevtr/tap/glint` ile kaldır. Uygulamayı taşıdıysan ajanları yeniden bağla.
 

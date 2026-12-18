@@ -15,37 +15,37 @@ Glint puts **remaining AI usage, reset times and agent activity** at the top of 
 
 If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
 
-> v0.2 is under development. Its ZIP and Homebrew Cask are being tested locally and have yet to be published. The download below is the v0.1.0 Community DMG. [v0.2 packaging](docs/packaging.md).
+**v0.2.0** · Compare quotas in Today, jump between pages with ⌘K, see reset countdowns, opt into low-quota alerts and check for signed updates. [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.2.0)
 
-**[Download Glint 0.1.0 for Mac](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg)** · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.1.0/Glint-0.1.0-community.dmg.sha256) · [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.1.0)
-
-macOS 14+ · Apple Silicon and Intel · Turkish interface · Screenshots use sample data.
+macOS 14+ · Apple Silicon and Intel · Turkish interface
 
 ## Installation
 
-### v0.1.0 Community DMG
+### Homebrew
 
-1. Download the DMG above. No Xcode, Apple Developer membership or Homebrew installation is needed.
-2. Open the DMG, drag **Glint** into **Applications**, then eject the disk image.
-3. Open Glint from **Applications**. Look for the notch at the top center of the screen. Glint runs without a Dock icon.
+Homebrew and ZIP installs work without Xcode.
 
-> This community build uses ad hoc signing and lacks Developer ID and Apple notarization. Gatekeeper may block it. Stop if macOS reports malware or damage.
+```sh
+brew install --cask aetherixdevtr/tap/glint
+open -a Glint
+```
 
-<details>
-<summary>Optional download check</summary>
+### ZIP
 
-Save both files to Downloads and run the following in Terminal. The result should say <code>OK</code>. This checks the file against the published checksum.
+[Download Glint 0.2.0](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sha256) · [Signature](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sig)
+
+Extract the ZIP and move Glint.app to `/Applications` or `~/Applications`. Launch Glint and look at the top center of the screen.
+
+**Upgrading from v0.1** requires one manual install. Quit Glint and replace the old app in place. Remove the old copy before switching to Homebrew. If the path changes, check your connections under **AI Hub → Görevler**.
+
+> This ad hoc build has no Apple Developer ID signature or notarization. If macOS cannot verify the developer, use **System Settings → Privacy & Security → Open Anyway** only if you trust the source. Stop if macOS reports malware or damage.
+
+Save the ZIP and checksum to Downloads and verify the download.
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c Glint-0.1.0-community.dmg.sha256
+shasum -a 256 -c Glint-0.2.0.zip.sha256
 ```
-
-</details>
-
-### v0.2 ZIP and Homebrew Cask
-
-Once v0.2 is published, the universal ZIP from GitHub Releases will support Apple Silicon and Intel without an Xcode installation. Extract it and move `Glint.app` into `/Applications` or `~/Applications`. The planned Homebrew command is `brew install --cask aetherixdevtr/tap/glint`. The current ZIP and Cask are for local testing. The ZIP contains an ad hoc signed app. Gatekeeper may block it because it lacks Developer ID and notarization.
 
 ### Build from source
 
@@ -119,7 +119,7 @@ Task tracking is optional. A local helper can receive private text in agent even
 
 ## Updating or removing Glint
 
-v0.1.0 requires a manual upgrade. In v0.2, **Ayarlar → Güncellemeler** can check GitHub for releases. In-app installation requires a supported app location and an installed release public key. A ZIP or Cask copy downloads and verifies a signed ZIP, then updates in place. A source copy verifies a signed Git tag before building with Xcode. The development tree has no production release key. [Update verification and packaging](docs/packaging.md).
+v0.1.0 requires a manual upgrade. In v0.2, **Ayarlar → Güncellemeler** can check GitHub for releases. In-app installation requires a supported app location and an installed release public key. A ZIP or Cask copy downloads and verifies a signed ZIP, then updates in place. A source copy verifies a signed Git tag before building with Xcode. [Update verification and packaging](docs/packaging.md).
 
 Before moving or removing Glint, disconnect task commands under **Görevler → … → Bağlantıyı kaldır** and remove any Glint status line under **Servisler → Claude Code bağlantısı**. Quit Glint, then move the app to its new location or to the Trash. Look in `/Applications` or `~/Applications`. For a Cask installation, use `brew uninstall --cask aetherixdevtr/tap/glint` to remove the app and its Homebrew installation record. Reconnect your agents after moving the app.
 

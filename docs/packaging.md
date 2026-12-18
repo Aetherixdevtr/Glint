@@ -2,13 +2,13 @@
 
 [Source installation](../README.md#build-from-source) · [Apple notarization](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) · [Homebrew taps](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)
 
-v0.2 is unpublished. The universal ZIP and Homebrew Cask are local test artifacts. The ZIP contains an ad hoc signed app without Developer ID or Apple notarization. Gatekeeper may block it. Keep test packages local. Building packages requires full Xcode. The installed ZIP and Cask use the prebuilt app and update without Xcode.
+The ZIP contains an ad hoc signed app without Developer ID or Apple notarization. Gatekeeper may block it. Building packages requires full Xcode. The installed ZIP and Cask use the prebuilt app and update without Xcode.
 
 ## v0.2 ZIP and Homebrew Cask
 
 Run `./script/package_zip.sh <new-or-empty-output-directory>` from a clean checkout on a build Mac. The script stages a Release build for Apple Silicon and Intel, checks its ad hoc signature and file list, and produces `Glint-0.2.0.zip`, `Glint-0.2.0.zip.sha256` and `glint.rb`. The archive contains `Glint.app` at its root. The app has bundle identifier `com.cetinhasan.Glint.macOS`, version `0.2.0`, build `3` and installation channel `binary`. Staging leaves installed apps and running processes alone.
 
-The planned public distribution uses the same ZIP from GitHub Releases and from the Cask in `Aetherixdevtr/homebrew-tap/Casks/glint.rb`. The generated Cask fixes the GitHub asset URL and ZIP checksum. Its `auto_updates` setting lets Glint manage in-app updates. The planned install command is `brew install --cask aetherixdevtr/tap/glint`. A manual ZIP installation extracts `Glint.app` into `/Applications` or `~/Applications`. In-app updates require the app to stay at one of these paths.
+Glint v0.2.0 uses the same ZIP from GitHub Releases and from the Cask in `Aetherixdevtr/homebrew-tap/Casks/glint.rb`. The generated Cask fixes the GitHub asset URL and ZIP checksum. Its `auto_updates` setting lets Glint manage in-app updates. The install command is `brew install --cask aetherixdevtr/tap/glint`. A manual ZIP installation extracts `Glint.app` into `/Applications` or `~/Applications`. In-app updates require the app to stay at one of these paths.
 
 ### Local archive signing
 
