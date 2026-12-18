@@ -15,7 +15,7 @@ Glint puts **remaining AI usage, reset times and agent activity** at the top of 
 
 If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
 
-**v0.2.1** · Build with Command Line Tools and update the Homebrew Formula from Glint. [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.2.1)
+**v0.2.2** · Optional Claude Code `/usage` fallback when local quota data goes stale. [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.2.2)
 
 macOS 14+ · Apple Silicon and Intel · Turkish interface
 
@@ -32,7 +32,7 @@ open -a Glint
 
 ### ZIP
 
-[Download Glint 0.2.1](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sha256) · [Signature](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sig)
+[Download Glint 0.2.2](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.2/Glint-0.2.2.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.2/Glint-0.2.2.zip.sha256) · [Signature](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.2/Glint-0.2.2.zip.sig)
 
 Extract the ZIP and move Glint.app to `/Applications` or `~/Applications`. Launch Glint and look at the top center of the screen.
 
@@ -44,7 +44,7 @@ Save the ZIP and checksum to Downloads and verify the download.
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c Glint-0.2.1.zip.sha256
+shasum -a 256 -c Glint-0.2.2.zip.sha256
 ```
 
 ### Homebrew source build

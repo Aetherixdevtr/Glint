@@ -6,9 +6,9 @@ The ZIP contains an ad hoc signed app without Developer ID or Apple notarization
 
 ## v0.2 ZIP and Homebrew Cask
 
-Run `./script/package_zip.sh <new-or-empty-output-directory>` from a clean checkout on a build Mac. The script stages a Release build for Apple Silicon and Intel, checks its ad hoc signature and file list, and produces `Glint-0.2.1.zip`, `Glint-0.2.1.zip.sha256` and `glint.rb`. The archive contains `Glint.app` at its root. The app has bundle identifier `com.cetinhasan.Glint.macOS`, version `0.2.1`, build `4` and installation channel `binary`. Staging leaves installed apps and running processes alone.
+Run `./script/package_zip.sh <new-or-empty-output-directory>` from a clean checkout on a build Mac. The script stages a Release build for Apple Silicon and Intel, checks its ad hoc signature and file list, and produces `Glint-0.2.2.zip`, `Glint-0.2.2.zip.sha256` and `glint.rb`. The archive contains `Glint.app` at its root. The app has bundle identifier `com.cetinhasan.Glint.macOS`, version `0.2.2`, build `5` and installation channel `binary`. Staging leaves installed apps and running processes alone.
 
-Glint v0.2.1 uses the same ZIP from GitHub Releases and from the Cask in `Aetherixdevtr/homebrew-tap/Casks/glint.rb`. The generated Cask fixes the GitHub asset URL and ZIP checksum. Its `auto_updates` setting lets Glint manage in-app updates. The install command is `brew install --cask aetherixdevtr/tap/glint`. A manual ZIP installation extracts `Glint.app` into `/Applications` or `~/Applications`. In-app updates require the app to stay at one of these paths.
+Glint v0.2.2 uses the same ZIP from GitHub Releases and from the Cask in `Aetherixdevtr/homebrew-tap/Casks/glint.rb`. The generated Cask fixes the GitHub asset URL and ZIP checksum. Its `auto_updates` setting lets Glint manage in-app updates. The install command is `brew install --cask aetherixdevtr/tap/glint`. A manual ZIP installation extracts `Glint.app` into `/Applications` or `~/Applications`. In-app updates require the app to stay at one of these paths.
 
 ### Local archive signing
 
@@ -24,13 +24,13 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 ssh-keygen -q -t ed25519 -N '' -C 'Glint local test' -f "$work/release-key"
 GLINT_TEST_PUBLIC_KEY="$work/release-key.pub" ./script/package_zip.sh "$work/base"
-archive="$work/base/Glint-0.2.1.zip"
+archive="$work/base/Glint-0.2.2.zip"
 ssh-keygen -Y sign -f "$work/release-key" -n glint-archive "$archive"
 printf 'glint namespaces="glint-archive" %s\n' "$(cat "$work/release-key.pub")" > "$work/allowed-signers"
 ssh-keygen -Y verify -f "$work/allowed-signers" -I glint -n glint-archive -s "$archive.sig" < "$archive"
 ```
 
-Use the same temporary key with `GLINT_TEST_VERSION=0.2.2 GLINT_TEST_BUILD=5` to build the higher test version. `bash Tests/PackagingTests/signed-binary.sh` rehearses a signed binary upgrade in temporary directories. Run `swift test`, `swift test -c release` and `bash Tests/PackagingTests/stage.sh` to check both build channels, architecture, app identity and signature. Before public release, verify the first installation and the public key fingerprint independently, test on Apple Silicon and Intel, and check Gatekeeper, preferences, notification permissions and agent callbacks. Initial ZIP and Cask installations establish which key is trusted for later updates.
+Use the same temporary key with `GLINT_TEST_VERSION=0.2.3 GLINT_TEST_BUILD=6` to build the higher test version. `bash Tests/PackagingTests/signed-binary.sh` rehearses a signed binary upgrade in temporary directories. Run `swift test`, `swift test -c release` and `bash Tests/PackagingTests/stage.sh` to check both build channels, architecture, app identity and signature. Before public release, verify the first installation and the public key fingerprint independently, test on Apple Silicon and Intel, and check Gatekeeper, preferences, notification permissions and agent callbacks. Initial ZIP and Cask installations establish which key is trusted for later updates.
 
 ## v0.2 source installation
 

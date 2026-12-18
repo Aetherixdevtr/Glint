@@ -14,9 +14,9 @@ for key in release other; do
 done
 export GLINT_TEST_PUBLIC_KEY="$root/release.pub"
 script/package_zip.sh "$root/base"
-GLINT_TEST_VERSION=0.2.2 GLINT_TEST_BUILD=5 script/package_zip.sh "$root/next"
-ditto -x -k "$root/base/Glint-0.2.1.zip" "$root/live"
-cp "$root/next/Glint-0.2.2.zip" "$root/good.zip"
+GLINT_TEST_VERSION=0.2.3 GLINT_TEST_BUILD=6 script/package_zip.sh "$root/next"
+ditto -x -k "$root/base/Glint-0.2.2.zip" "$root/live"
+cp "$root/next/Glint-0.2.3.zip" "$root/good.zip"
 cp "$root/good.zip" "$root/wrong.zip"
 head -c 500 "$root/good.zip" > "$root/truncated.zip"
 ssh-keygen -Y sign -f "$root/release" -n glint-archive "$root/good.zip"
@@ -56,8 +56,8 @@ import Foundation
 let root = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
 let app = root.appendingPathComponent("live/Glint.app")
 let signer = ReleaseSigner.installed(in: app)!
-let base = ReleaseVersion("0.2.1")!
-let next = ReleaseVersion("0.2.2")!
+let base = ReleaseVersion("0.2.2")!
+let next = ReleaseVersion("0.2.3")!
 func apply(_ name: String, _ version: ReleaseVersion) throws {
     try Installation.applyArchive(root.appendingPathComponent(name + ".zip"), version: version,
                                   signer: signer, destination: app)
@@ -100,7 +100,7 @@ try reject("truncated", next, keeping: base)
 try reject("good", ReleaseVersion("\(next.major).\(next.minor).\(next.patch + 1)")!, keeping: base)
 try apply("good", next)
 try reject("good", next, keeping: next)
-print("Binary upgrade 0.2.1 -> 0.2.2 OK. Wrong key, truncation, wrong version and replay rejected.")
+print("Binary upgrade 0.2.2 -> 0.2.3 OK. Wrong key, truncation, wrong version and replay rejected.")
 SWIFT
 swiftc -swift-version 6 Sources/GlintUpdates/*.swift "$root/main.swift" -o "$root/check"
 "$root/check" "$root"

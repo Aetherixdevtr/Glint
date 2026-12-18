@@ -17,10 +17,10 @@ cp "$root/key.pub" "$root/origin/Assets/ReleaseKey.pub"
   git config user.email glint@example.invalid
   git add .
   git commit -qm fixture
-  git -c gpg.format=ssh -c user.signingKey="$root/key" tag -s v0.2.1 -m fixture
-  bash script/render_source_formula.sh 0.2.1 > "$root/glint-source.rb"
+  git -c gpg.format=ssh -c user.signingKey="$root/key" tag -s v0.2.2 -m fixture
+  bash script/render_source_formula.sh 0.2.2 > "$root/glint-source.rb"
   grep -Fq "revision: \"$(git rev-parse HEAD)\"" "$root/glint-source.rb"
-  grep -Fq 'tag: "v0.2.1"' "$root/glint-source.rb"
+  grep -Fq 'tag: "v0.2.2"' "$root/glint-source.rb"
   ruby -c "$root/glint-source.rb"
 )
 cat > "$root/main.swift" <<'SWIFT'
@@ -30,7 +30,7 @@ let publicKey = try String(contentsOf: root.appendingPathComponent("key.pub"), e
 let signer = ReleaseSigner(publicKey)!
 let repo = root.appendingPathComponent("checkout")
 let stage = root.appendingPathComponent("stage")
-let version = ReleaseVersion("0.2.1")!
+let version = ReleaseVersion("0.2.2")!
 _ = try Installation.checkout(version, signer: signer, repo: repo,
                                        remote: root.appendingPathComponent("origin").absoluteString)
 try Installation.run("/bin/bash", ["script/build_and_run.sh", "--stage", stage.path], in: repo, failure: .build)

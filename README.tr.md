@@ -6,7 +6,7 @@
 
 Glint, Mac ekranının üst kenarında yapay zekâ servislerinin **kalan kullanım hakkını, yenilenme saatlerini ve arka plandaki görevleri** gösterir. Fiziksel çentiği olmayan Mac’lerde ve harici ekranlarda da çalışır.
 
-**v0.2.1** · Command Line Tools ile kaynak kurulumu ve Glint içinden Homebrew Formula güncellemesi. [Sürüm notları](docs/v0.2.1-surum-notlari.md)
+**v0.2.2** · Yerel Claude kotası güncelliğini yitirdiğinde isteğe bağlı `/usage` desteği. [Sürüm notları](docs/v0.2.2-surum-notlari.md)
 
 macOS 14 ve üzeri · Apple Silicon ve Intel · Türkçe arayüz
 
@@ -23,7 +23,7 @@ open -a Glint
 
 ### ZIP
 
-[Glint 0.2.1 indir](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sha256) · [İmza](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sig)
+[Glint 0.2.2 indir](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.2/Glint-0.2.2.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.2/Glint-0.2.2.zip.sha256) · [İmza](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.2/Glint-0.2.2.zip.sig)
 
 Arşivi açıp Glint.app dosyasını `/Applications` veya `~/Applications` klasörüne taşı. Glint’i açtığında simgesi ekranın üst ortasında görünür.
 
@@ -35,7 +35,7 @@ ZIP ve SHA-256 dosyasını İndirilenler’e kaydettikten sonra bütünlüğün�
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c Glint-0.2.1.zip.sha256
+shasum -a 256 -c Glint-0.2.2.zip.sha256
 ```
 
 ### Homebrew ile kaynak koddan kurulum

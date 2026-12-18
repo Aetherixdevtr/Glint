@@ -31,15 +31,15 @@ func exercise() async throws {
     let directory = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
     let output = URL(fileURLWithPath: CommandLine.arguments[2])
     let path = directory.appendingPathComponent("live/Glint.app")
-    let archive = directory.appendingPathComponent("next/Glint-0.2.1.zip")
+    let archive = directory.appendingPathComponent("next/Glint-0.2.3.zip")
     guard let signer = ReleaseSigner.installed(in: path),
-          let version = ReleaseVersion("0.2.1") else { throw Check.failed("Missing fixture") }
+          let version = ReleaseVersion("0.2.3") else { throw Check.failed("Missing fixture") }
     let suite = "GlintTest." + UUID().uuidString
     let prefs = UserDefaults(suiteName: suite)!
     defer { prefs.removePersistentDomain(forName: suite) }
     var checks = 0
     var installs = 0
-    let controller = UpdateController(version: "0.2.0", installation: .binary(path), defaults: prefs, latest: {
+    let controller = UpdateController(version: "0.2.2", installation: .binary(path), defaults: prefs, latest: {
         checks += 1
         if checks == 1 { throw URLError(.notConnectedToInternet) }
         return version
@@ -104,7 +104,7 @@ func exercise() async throws {
         try await waitFor { window.attachedSheet == nil && !controller.busy }
         if choice == "Daha sonra" {
             guard installs == 0 else { throw Check.failed("Unexpected install") }
-            try Installation.validate(path, version: ReleaseVersion("0.2.0")!, channel: "binary")
+            try Installation.validate(path, version: ReleaseVersion("0.2.2")!, channel: "binary")
         }
     }
     guard installs == 1, controller.installed else { throw Check.failed(controller.status) }
