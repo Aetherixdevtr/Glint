@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 enum UpdateFailure: LocalizedError {
-    case location, fetch, trust, build, invalid, replace, diskFull, unpack
+    case location, fetch, trust, build, invalid, replace, diskFull, unpack, manualInstall
 
     static func reporting(_ error: Error, fallback: UpdateFailure) -> UpdateFailure {
         if let failure = error as? UpdateFailure { return failure }
@@ -25,6 +25,7 @@ enum UpdateFailure: LocalizedError {
         case .trust: "Sürüm doğrulanamadı. Kurulum durduruldu."
         case .build: "Derleme başarısız. Xcode kurulumunu ve boş alanı kontrol et."
         case .invalid: "Uygulamanın kimliği, sürümü veya yerel imzası geçersiz."
+        case .manualInstall: "Bu disk güvenli otomatik değiştirmeyi desteklemiyor. Mevcut sürüm korundu. Glint’i elle güncelle."
         case .replace: "Uygulama değiştirilemedi. Klasör izinlerini kontrol et."
         }
     }
@@ -130,7 +131,12 @@ enum Installation: Sendable, Equatable {
         guard candidate.resolvingSymlinksInPath().path == candidate.path,
               destination.resolvingSymlinksInPath().path == destination.path else { throw UpdateFailure.replace }
         guard renamex_np(candidate.path, destination.path, UInt32(RENAME_SWAP)) == 0 else {
-            throw errno == ENOSPC ? UpdateFailure.diskFull : .replace
+            // Never fall back to two separate renames. An interruption could remove the live app.
+            switch errno {
+            case ENOTSUP, EOPNOTSUPP: throw UpdateFailure.manualInstall
+            case ENOSPC: throw UpdateFailure.diskFull
+            default: throw UpdateFailure.replace
+            }
         }
     }
 }

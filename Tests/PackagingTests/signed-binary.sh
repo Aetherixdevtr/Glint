@@ -23,13 +23,17 @@ ssh-keygen -Y sign -f "$root/release" -n glint-archive "$root/good.zip"
 ssh-keygen -Y sign -f "$root/other" -n glint-archive "$root/wrong.zip"
 cp "$root/good.zip.sig" "$root/truncated.zip.sig"
 # Optional bounded scratch volume. Never fill the host filesystem or the user's installation.
-if [[ "${1:-}" == --low-space ]]; then
-  hdiutil create -size 128m -fs APFS -volname GlintFixture "$root/fixture.dmg"
+if [[ "${1:-}" == --low-space || "${1:-}" == --hfs ]]; then
+  filesystem=APFS
+  if [[ "$1" == --hfs ]]; then filesystem=HFS+; fi
+  hdiutil create -size 128m -fs "$filesystem" -volname GlintFixture "$root/fixture.dmg"
   mkdir "$root/volume"
   hdiutil attach -nobrowse -noautoopen -mountpoint "$root/volume" "$root/fixture.dmg"
   mounted=1
   [[ "$(stat -f %d "$root/volume")" != "$(stat -f %d "$root")" ]]
   ditto "$root/live" "$root/volume/live"
+fi
+if [[ "${1:-}" == --low-space ]]; then
   free_kb=$(df -k "$root/volume" | awk 'END { print $4 }')
   (( free_kb > 2048 && free_kb <= 131072 ))
   # APFS metadata consumes space beyond df's estimate. Leave room for directory entries.
@@ -72,17 +76,24 @@ if FileManager.default.fileExists(atPath: volume.path) {
     let limited = volume.appendingPathComponent("live/Glint.app")
     let archive = root.appendingPathComponent("good.zip")
     try Installation.validate(limited, version: base, channel: "binary")
+    let lowSpace = FileManager.default.fileExists(atPath: volume.appendingPathComponent("padding").path)
     do {
         try Installation.applyArchive(archive, version: next, signer: signer, destination: limited)
-        fatalError("Expected insufficient space")
-    } catch UpdateFailure.unpack, UpdateFailure.diskFull {}
+        fatalError("Expected update to be declined")
+    } catch let failure as UpdateFailure {
+        precondition(lowSpace ? (failure == .unpack || failure == .diskFull) : failure == .manualInstall)
+    }
     try Installation.validate(limited, version: base, channel: "binary")
     let files = try FileManager.default.contentsOfDirectory(atPath: limited.deletingLastPathComponent().path)
     precondition(files == ["Glint.app"])
-    try FileManager.default.removeItem(at: volume.appendingPathComponent("padding"))
-    try Installation.applyArchive(archive, version: next, signer: signer, destination: limited)
-    try Installation.validate(limited, version: next, channel: "binary")
-    print("PASS low disk, intact base, staging cleanup, retry")
+    if lowSpace {
+        try FileManager.default.removeItem(at: volume.appendingPathComponent("padding"))
+        try Installation.applyArchive(archive, version: next, signer: signer, destination: limited)
+        try Installation.validate(limited, version: next, channel: "binary")
+        print("PASS low disk, intact base, staging cleanup, retry")
+    } else {
+        print("PASS HFS+ manual update, intact base, staging cleanup")
+    }
 }
 try reject("wrong", next, keeping: base)
 try reject("truncated", next, keeping: base)
