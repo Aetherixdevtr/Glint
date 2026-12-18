@@ -70,7 +70,8 @@ final class NotchButton: NSButton {
     var effect = NotchEffect.load() { didSet { refresh() } }
     private var useEdge: Bool { effect == .edge || expanded }
     private let edge = EdgeLight()
-    private let overlay = CALayer()
+    let overlay = CALayer()
+    let compactOverlay = CALayer()
     private var activity: Activity = .idle
     private(set) var focused: Assistant?
     private var percentage: Int?
@@ -113,6 +114,8 @@ final class NotchButton: NSButton {
         wantsLayer = true
         layer?.addSublayer(edge.body)
         layer?.addSublayer(overlay)
+        compactOverlay.opacity = 0
+        layer?.addSublayer(compactOverlay)
         refresh()
     }
 
@@ -202,10 +205,18 @@ final class NotchButton: NSButton {
 
     private func renderSymbols() {
         guard bounds.width > 0, bounds.height > 0 else { return }
+        drawHeader(overlay, width: bounds.width, opened: expanded)
+    }
+
+    func prepareCompactHeader(width: CGFloat) {
+        compactOverlay.frame = CGRect(x: (bounds.width - width) / 2, y: 0, width: width, height: headerHeight)
+        drawHeader(compactOverlay, width: width, opened: false)
+    }
+
+    private func drawHeader(_ overlay: CALayer, width: CGFloat, opened: Bool) {
         let side: CGFloat = effect == .orb ? 23 : min(28, headerHeight - 6)
-        let icon = expanded ? nil : displayed?.brand.compactLogo()
-        let size = CGSize(width: bounds.width, height: headerHeight)
-        let opened = expanded
+        let icon = opened ? nil : displayed?.brand.compactLogo()
+        let size = CGSize(width: width, height: headerHeight)
         let camera = wrapsCamera
         let label = !opened && showsLimit && displayed != nil
             ? (percentage.map { "%\($0)" } ?? "—") : nil

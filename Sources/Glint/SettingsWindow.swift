@@ -9,7 +9,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     private let canvas = PanelBackground()
     private weak var today: PanelToday?
     private weak var quickJump: SettingsButton?
-    private let preview = NotchButton(frame: CGRect(x: 175, y: 0, width: 192, height: 34))
+    private let preview = NotchButton(frame: CGRect(x: 0, y: 0, width: 192, height: 34))
     private var section: PanelSection = .today
     private var sample: Assistant = .chatGPT
     private weak var effectMenu: NSPopUpButton?
@@ -173,14 +173,8 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             return
         }
 
-        let page: PanelCanvas
-        if section == .services || section == .tasks {
-            let x = PanelTheme.contentX + PanelTheme.inset
-            page = canvas.box(x, 132, canvas.bounds.width - x - 18 - PanelTheme.inset, 474, color: .clear, radius: 0)
-        } else {
-            let body = canvas.box(289, 125, 598, 470, color: PanelTheme.surface, radius: 18)
-            page = body.box(28, 26, 542, 418, color: .clear, radius: 0)
-        }
+        let x = PanelTheme.contentX + PanelTheme.inset
+        let page = canvas.box(x, 132, canvas.bounds.width - x - 18 - PanelTheme.inset, 474, color: .clear, radius: 0)
         page.text(section.heading, 0, 0, 21, .semibold)
         switch section {
         case .today: break
@@ -223,7 +217,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         status.isSelectable = false
         status.maximumNumberOfLines = 3
         status.lineBreakMode = .byWordWrapping
-        status.frame = CGRect(x: 0, y: 166, width: 536, height: 62)
+        status.frame = CGRect(x: 0, y: 166, width: page.bounds.width, height: 62)
         page.addSubview(status)
         if updates.notes != nil && !updates.installed {
             let notes = button(page, "Sürüm notları", "arrow.up.right",
@@ -231,7 +225,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
             notes.contentTintColor = accent
             if updates.canInstall {
                 let install = button(page, "Güncelle", "arrow.down.circle",
-                                     CGRect(x: 417, y: 233, width: 125, height: 30), #selector(confirmUpdate))
+                                     CGRect(x: page.bounds.width - 125, y: 233, width: 125, height: 30), #selector(confirmUpdate))
                 install.fill = surface
                 install.contentTintColor = .white
             }
@@ -272,7 +266,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     }
 
     private func appearancePage(_ page: PanelCanvas) {
-        let sky = SettingsLandscape(frame: CGRect(x: 0, y: 47, width: 542, height: 146))
+        let sky = SettingsLandscape(frame: CGRect(x: 0, y: 47, width: page.bounds.width, height: 146))
         sky.wantsLayer = true
         sky.layer?.cornerRadius = 12
         sky.layer?.masksToBounds = true
@@ -280,10 +274,11 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         preview.isBordered = false
         preview.title = ""
         preview.setAccessibilityLabel("Çentik önizlemesi")
+        preview.setFrameOrigin(CGPoint(x: sky.bounds.midX - preview.bounds.midX, y: 0))
         sky.addSubview(preview.effects)
         sky.addSubview(preview)
         let dockWidth = CGFloat(Assistant.brands.count * 34 + 6)
-        let dock = PanelCanvas(frame: CGRect(x: (542 - dockWidth) / 2, y: 98, width: dockWidth, height: 34))
+        let dock = PanelCanvas(frame: CGRect(x: (sky.bounds.width - dockWidth) / 2, y: 98, width: dockWidth, height: 34))
         dock.wantsLayer = true
         dock.layer?.cornerRadius = 10
         dock.layer?.backgroundColor = PanelTheme.background.cgColor
@@ -299,7 +294,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         }
         page.text("Çentik efekti", 0, 223, 13, .medium)
         page.text("Üstteki logolardan birini seçerek rengi dene.", 0, 244, 12, .regular, muted)
-        let menu = NSPopUpButton(frame: CGRect(x: 329, y: 228, width: 151, height: 26))
+        let menu = NSPopUpButton(frame: CGRect(x: page.bounds.width - 213, y: 228, width: 151, height: 26))
         menu.addItems(withTitles: NotchEffect.allCases.map(\.title))
         menu.font = .systemFont(ofSize: 12)
         menu.isBordered = false
@@ -314,7 +309,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         for step in [-1, 1] {
             let previous = step == -1
             let b = button(page, "", previous ? "chevron.left" : "chevron.right",
-                           CGRect(x: previous ? 486 : 516, y: 228, width: 26, height: 26),
+                           CGRect(x: page.bounds.width - (previous ? 56 : 26), y: 228, width: 26, height: 26),
                            #selector(stepEffect(_:)), tag: step)
             b.fill = surface
             b.toolTip = previous ? "Önceki efekt" : "Sonraki efekt"
@@ -327,7 +322,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
                                       target: self, action: #selector(changeContent(_:)))
         mode.controlSize = .small
         mode.selectedSegment = services.withLimit ? 1 : 0
-        mode.frame = CGRect(x: 342, y: 304, width: 200, height: 26)
+        mode.frame = CGRect(x: page.bounds.width - 200, y: 304, width: 200, height: 26)
         mode.toolTip = "En düşük kalan kota gösterilir."
         mode.setAccessibilityLabel("Çentik içeriği")
         page.addSubview(mode)
@@ -487,7 +482,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         case .allowed: "İzin verildi"
         }
         let permission = button(page, title, request ? "arrow.up.circle" : "chevron.right",
-                                CGRect(x: 405, y: 194, width: 137, height: 25),
+                                CGRect(x: page.bounds.width - 137, y: 194, width: 137, height: 25),
                                 request ? #selector(requestNotificationAccess) : #selector(openNotifications))
         permission.imagePosition = .imageTrailing
         permission.alignment = .right
@@ -500,10 +495,10 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
                                         target: self, action: #selector(changePreviewEvent(_:)))
         events.controlSize = .small
         events.selectedSegment = previewEvents.firstIndex(of: previewEvent) ?? 0
-        events.frame = CGRect(x: 242, y: 245, width: 300, height: 26)
+        events.frame = CGRect(x: page.bounds.width - 300, y: 245, width: 300, height: 26)
         events.setAccessibilityLabel("Bildirim örneği")
         page.addSubview(events)
-        let scene = NotificationPreview(frame: CGRect(x: 0, y: 278, width: 542, height: 93))
+        let scene = NotificationPreview(frame: CGRect(x: 0, y: 278, width: page.bounds.width, height: 93))
         scene.wantsLayer = true
         scene.layer?.cornerRadius = 12
         scene.layer?.cornerCurve = .continuous
@@ -511,7 +506,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         page.addSubview(scene)
         let overlay = PanelCanvas(frame: scene.bounds)
         scene.addSubview(overlay)
-        let banner = overlay.box(86, 12, 370, 68, color: surface, radius: 15)
+        let banner = overlay.box(overlay.bounds.midX - 185, 12, 370, 68, color: surface, radius: 15)
         let icon = NSImageView(frame: CGRect(x: 10, y: 12, width: 44, height: 44))
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown

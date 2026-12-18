@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             closing.removeFromSuperview()
             self.closing = nil
             notch.expanded = false
-            container.layer?.mask = nil
+            clearIslandAnimations()
         }
         let screens = NSScreen.screens
         guard let screen = screens.first(where: { $0.displayID == selectedDisplay }) ?? screens.first else {
@@ -126,8 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dashboard.setFrameOrigin(NSPoint(x: (frame.width - dashboard.bounds.width) / 2,
                                              y: notch.headerHeight))
         }
-        if frame != panel.frame { container.layer?.mask = nil }
-        panel.setFrame(frame, display: true)
+        if frame != panel.frame { clearIslandAnimations() }
+        panel.setFrame(frame, display: false)
         notch.frame = container.bounds
         notch.needsLayout = true
         notch.layoutSubtreeIfNeeded()
@@ -213,8 +213,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             collapse()
             return
         }
-        if closing != nil { placeNotch() }
-        let view = DashboardView(selected: notch.displayed, services: services)
+        let view: DashboardView
+        if let closing, closing.initialGroups == services.groups {
+            view = closing
+            self.closing = nil
+        } else {
+            if closing != nil { placeNotch() }
+            view = DashboardView(selected: notch.displayed, services: services)
+        }
         view.selectionChanged = { [weak self] in self?.updateVisibleServices() }
         view.resized = { [weak self] in self?.placeNotch() }
         view.options.target = self
@@ -222,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dashboard = view
         notch.expanded = true
         panel.expanded = true
-        container.addSubview(view)
+        if view.superview == nil { container.addSubview(view) }
         placeNotch()
         panel.makeKey()
         synchronize()
@@ -260,24 +266,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             finishIslandTransition()
             return
         }
-        // Keep the window fixed at its full size. Only the top-centred silhouette moves.
+        // Reverse an interrupted transition from the visible geometry, without resizing the window.
         let full = container.bounds.size
-        func shape(_ fraction: CGFloat) -> CGPath {
-            let width = compactSize.width + (full.width - compactSize.width) * fraction
-            let height = compactSize.height + (full.height - compactSize.height) * fraction
+        let previous = (root.mask as? CAShapeLayer)?.presentation()?.path?.boundingBox.size
+        let start = previous ?? (opening ? compactSize : full)
+        let end = opening ? full : compactSize
+        let duration = opening ? 0.46 : 0.32
+        let motion = CAKeyframeAnimation(keyPath: "path")
+        motion.duration = duration
+        // Critically damped edges. Lead with width on expansion and height on contraction.
+        func response(_ t: CGFloat, _ rate: CGFloat) -> CGFloat {
+            func step(_ x: CGFloat) -> CGFloat { 1 - (1 + x) * exp(-x) }
+            return step(t * rate) / step(rate)
+        }
+        let paths: [CGPath] = (0...40).map { index in
+            let t = CGFloat(index) / 40
+            let width = start.width + (end.width - start.width) * response(t, opening ? 10 : 7)
+            let height = start.height + (end.height - start.height) * response(t, opening ? 7 : 9)
             var offset = CGAffineTransform(translationX: (full.width - width) / 2, y: 0)
             return EdgeLight.outline(in: CGRect(x: 0, y: 0, width: width, height: height)).copy(using: &offset)!
         }
-        let current = (root.mask as? CAShapeLayer)?.presentation()?.path
+        motion.values = paths
         let mask = CAShapeLayer()
         mask.frame = container.bounds
-        let motion = CAKeyframeAnimation(keyPath: "path")
-        motion.duration = opening ? 0.39 : 0.23
-        motion.values = opening ? [shape(0), shape(1), shape(0.975), shape(1)] : [current ?? shape(1), shape(0)]
-        motion.keyTimes = opening ? [0, 0.62, 0.8, 1] : [0, 1]
-        let settle = CAMediaTimingFunction(name: .easeInEaseOut)
-        motion.timingFunctions = opening ? [CAMediaTimingFunction(controlPoints: 0.2, 0.65, 0.3, 1), settle, settle] : [settle]
-
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         CATransaction.setCompletionBlock { [weak self, weak mask] in
@@ -286,22 +297,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.finishIslandTransition()
             }
         }
-        mask.path = shape(opening ? 1 : 0)
+        mask.path = paths.last
         root.mask = mask
         mask.add(motion, forKey: "island")
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = opening ? 0 : (content.presentation()?.opacity ?? 1)
-        fade.toValue = opening ? 1 : 0
-        fade.duration = opening ? 0.22 : 0.14
-        fade.fillMode = .forwards
-        fade.isRemovedOnCompletion = false
-        content.add(fade, forKey: "islandFade")
+        notch.prepareCompactHeader(width: compactSize.width)
+        func fade(_ layer: CALayer, compact: Bool = false) {
+            let appearing = opening != compact
+            let animation = CABasicAnimation(keyPath: "opacity")
+            animation.fromValue = previous == nil ? (appearing ? 0 : 1) : layer.presentation()?.opacity
+            animation.toValue = appearing ? 1 : 0
+            animation.duration = appearing ? 0.24 : 0.14
+            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animation.fillMode = .both
+            animation.isRemovedOnCompletion = false
+            layer.add(animation, forKey: "islandFade")
+        }
+        fade(notch.overlay)
+        fade(notch.compactOverlay, compact: true)
+        fade(content)
+
+        // Pull the dashboard towards the top centre as it folds away.
+        let scale: CGFloat = 0.72
+        let dx = (0.5 - content.anchorPoint.x) * view.bounds.width * (1 - scale)
+        let dy = -content.anchorPoint.y * view.bounds.height * (1 - scale) - 14
+        let folded = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1)
+        let spring = CASpringAnimation(keyPath: "transform")
+        spring.mass = 1
+        spring.stiffness = opening ? 290 : 430
+        spring.damping = opening ? 24 : 38
+        spring.fromValue = previous == nil ? (opening ? folded : CATransform3DIdentity) : content.presentation()?.transform
+        spring.toValue = opening ? CATransform3DIdentity : folded
+        spring.duration = duration
+        spring.fillMode = .forwards
+        spring.isRemovedOnCompletion = false
+        content.add(spring, forKey: "islandFold")
         CATransaction.commit()
     }
 
-    private func finishIslandTransition() {
+    private func clearIslandAnimations() {
         container.layer?.mask = nil
+        notch.overlay.removeAnimation(forKey: "islandFade")
+        notch.compactOverlay.removeAnimation(forKey: "islandFade")
+        notch.compactOverlay.contents = nil
         dashboard?.layer?.removeAnimation(forKey: "islandFade")
+        dashboard?.layer?.removeAnimation(forKey: "islandFold")
+    }
+
+    private func finishIslandTransition() {
+        clearIslandAnimations()
         if closing != nil { placeNotch() }
     }
 
