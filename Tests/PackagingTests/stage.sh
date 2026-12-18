@@ -22,7 +22,7 @@ reject "$builder" --stage "$work/nonempty"
 reject env GLINT_STAGE_CHANNEL=homebrew "$builder" --stage "$work/source"
 reject "$builder" --zip-stage "$work/nonempty"
 reject "$packager" "$work/nonempty"
-reject env -u GLINT_TEST_PUBLIC_KEY GLINT_TEST_VERSION=0.2.1 GLINT_TEST_BUILD=4 "$builder" --zip-stage "$work/source"
+reject env -u GLINT_TEST_PUBLIC_KEY GLINT_TEST_VERSION=0.2.2 GLINT_TEST_BUILD=5 "$builder" --zip-stage "$work/source"
 reject env GLINT_TEST_PUBLIC_KEY="$work/missing-key.pub" "$builder" --zip-stage "$work/source"
 reject "$project_dir/install.sh" --unknown
 [[ -f "$work/nonempty/.keep" && ! -e "$work/nonempty/Glint.app" ]]
@@ -42,13 +42,13 @@ verify_bundle() {
   grep -q '^Signature=adhoc$' <<< "$signature"
 }
 
-verify_bundle "$work/source/Glint.app" 0.2.0 3 source
+verify_bundle "$work/source/Glint.app" 0.2.1 4 source
 [[ "$(lipo -archs "$work/source/Glint.app/Contents/MacOS/Glint")" == "$(uname -m)" ]]
 
 ssh-keygen -q -t ed25519 -N '' -C 'Glint packaging test' -f "$work/release-key"
 public_key="$work/release-key.pub"
 env -u GLINT_TEST_VERSION -u GLINT_TEST_BUILD GLINT_TEST_PUBLIC_KEY="$public_key" "$packager" "$work/base"
-GLINT_TEST_PUBLIC_KEY="$public_key" GLINT_TEST_VERSION=0.2.1 GLINT_TEST_BUILD=4 "$packager" "$work/upgrade"
+GLINT_TEST_PUBLIC_KEY="$public_key" GLINT_TEST_VERSION=0.2.2 GLINT_TEST_BUILD=5 "$packager" "$work/upgrade"
 
 verify_zip() {
   local output="$1" version="$2" build_number="$3"
@@ -66,5 +66,5 @@ verify_zip() {
   [[ "$(cat "$bundle/Contents/Resources/ReleaseKey.pub")" == "$(awk '{print $1, $2}' "$public_key")" ]]
 }
 
-verify_zip "$work/base" 0.2.0 3
-verify_zip "$work/upgrade" 0.2.1 4
+verify_zip "$work/base" 0.2.1 4
+verify_zip "$work/upgrade" 0.2.2 5

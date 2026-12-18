@@ -15,7 +15,7 @@ Glint puts **remaining AI usage, reset times and agent activity** at the top of 
 
 If you have 72% left for the next five hours and 46% for the week, the compact view shows **46%**. Click it to see both windows and their reset times. A dash means Glint has no fresh reading.
 
-**v0.2.0** · Compare quotas in Today, jump between pages with ⌘K, see reset countdowns, opt into low-quota alerts and check for signed updates. [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.2.0)
+**v0.2.1** · Build with Command Line Tools and update the Homebrew Formula from Glint. [Release notes](https://github.com/Aetherixdevtr/Glint/releases/tag/v0.2.1)
 
 macOS 14+ · Apple Silicon and Intel · Turkish interface
 
@@ -32,7 +32,7 @@ open -a Glint
 
 ### ZIP
 
-[Download Glint 0.2.0](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sha256) · [Signature](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sig)
+[Download Glint 0.2.1](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sha256) · [Signature](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sig)
 
 Extract the ZIP and move Glint.app to `/Applications` or `~/Applications`. Launch Glint and look at the top center of the screen.
 
@@ -44,12 +44,12 @@ Save the ZIP and checksum to Downloads and verify the download.
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c Glint-0.2.0.zip.sha256
+shasum -a 256 -c Glint-0.2.1.zip.sha256
 ```
 
-### Homebrew source build (development)
+### Homebrew source build
 
-`./install.sh --homebrew` checks the tools before starting Homebrew. This requires the published `aetherixdevtr/tap/glint-source` formula. The v0.2.0 Cask is a separate installation. Keep only one copy.
+`./install.sh --homebrew` checks the tools before starting Homebrew. Run it from a Glint source checkout. With up-to-date tools, you can also run `brew install --formula aetherixdevtr/tap/glint-source` directly, then launch with `glint`. The Cask is a separate installation. Keep only one copy.
 
 In an official Formula installation, choose **Ayarlar → Güncellemeler → Güncelle** to rebuild and relaunch Glint. Local test taps are never migrated automatically.
 

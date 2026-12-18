@@ -16,8 +16,8 @@ if [[ "$mode" == --install ]]; then exec "$project_dir/install.sh"; fi
 configuration="${CONFIGURATION:-debug}"
 bundle="$project_dir/dist/Glint.app"
 bundle_id="com.cetinhasan.Glint"
-version="0.2.0"
-build_number="3"
+version="0.2.1"
+build_number="4"
 channel_plist=""
 release_key=""
 case "$mode" in
@@ -52,8 +52,8 @@ if [[ "$mode" == --zip-stage ]]; then
     [[ -f "$key_file" ]] || { echo 'Missing test public key file.' >&2; exit 2; }
   fi
   if [[ -n "${GLINT_TEST_VERSION+set}${GLINT_TEST_BUILD+set}" ]]; then
-    if [[ -z "${GLINT_TEST_PUBLIC_KEY:-}" || "${GLINT_TEST_VERSION:-}" != 0.2.1 || "${GLINT_TEST_BUILD:-}" != 4 ]]; then
-      echo 'Version overrides require a test public key and the 0.2.1 build 4 test pair.' >&2
+    if [[ -z "${GLINT_TEST_PUBLIC_KEY:-}" || "${GLINT_TEST_VERSION:-}" != 0.2.2 || "${GLINT_TEST_BUILD:-}" != 5 ]]; then
+      echo 'Version overrides require a test public key and the 0.2.2 build 5 test pair.' >&2
       exit 2
     fi
     version="$GLINT_TEST_VERSION"

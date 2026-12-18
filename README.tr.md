@@ -6,7 +6,7 @@
 
 Glint, Mac ekranının üst kenarında yapay zekâ servislerinin **kalan kullanım hakkını, yenilenme saatlerini ve arka plandaki görevleri** gösterir. Fiziksel çentiği olmayan Mac’lerde ve harici ekranlarda da çalışır.
 
-**v0.2.0** · Bugün ekranı, ⌘K ile hızlı geçiş, yenilenme geri sayımı, isteğe bağlı düşük kota uyarıları ve imzalı güncellemeler. [Sürüm notları](docs/v0.2-surum-notlari.md)
+**v0.2.1** · Command Line Tools ile kaynak kurulumu ve Glint içinden Homebrew Formula güncellemesi. [Sürüm notları](docs/v0.2.1-surum-notlari.md)
 
 macOS 14 ve üzeri · Apple Silicon ve Intel · Türkçe arayüz
 
@@ -23,7 +23,7 @@ open -a Glint
 
 ### ZIP
 
-[Glint 0.2.0 indir](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sha256) · [İmza](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.0/Glint-0.2.0.zip.sig)
+[Glint 0.2.1 indir](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip) · [SHA-256](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sha256) · [İmza](https://github.com/Aetherixdevtr/Glint/releases/download/v0.2.1/Glint-0.2.1.zip.sig)
 
 Arşivi açıp Glint.app dosyasını `/Applications` veya `~/Applications` klasörüne taşı. Glint’i açtığında simgesi ekranın üst ortasında görünür.
 
@@ -35,12 +35,12 @@ ZIP ve SHA-256 dosyasını İndirilenler’e kaydettikten sonra bütünlüğün�
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c Glint-0.2.0.zip.sha256
+shasum -a 256 -c Glint-0.2.1.zip.sha256
 ```
 
-### Homebrew ile kaynak koddan kurulum (geliştirme sürümü)
+### Homebrew ile kaynak koddan kurulum
 
-`./install.sh --homebrew` araçları Homebrew başlamadan kontrol eder. Bu seçenek `aetherixdevtr/tap/glint-source` Formula’sının yayımlanmasını gerektirir. v0.2.0 Cask ayrı bir kurulumdur. İki kopyayı birlikte kurma.
+`./install.sh --homebrew` araçları Homebrew başlamadan kontrol eder. Komutu Glint kaynak klasöründe çalıştır. Araçların güncelse doğrudan `brew install --formula aetherixdevtr/tap/glint-source` ile kurup `glint` ile açabilirsin. Cask ayrı bir kurulumdur. İki kopyayı birlikte kurma.
 
 Resmî Formula kurulumunda **Ayarlar → Güncellemeler → Güncelle** ile Glint’i yeniden derleyip açabilirsin. Yerel deneme depoları bu kanala otomatik geçirilmez.
 
