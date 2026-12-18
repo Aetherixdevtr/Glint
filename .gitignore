@@ -13,3 +13,9 @@ xcuserdata/
 *.dmg
 *.dSYM/
 *.bundle
+
+# Keep signing credentials out of the source tree.
+.glint-signing/
+glint-ed25519
+glint-ed25519.*
+Assets/ReleaseKey
