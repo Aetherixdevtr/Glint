@@ -26,7 +26,7 @@ app="$stage/Glint.app"
 info="$app/Contents/Info.plist"
 version=$(plutil -extract CFBundleShortVersionString raw "$info")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-[[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.cetinhasan.Glint.macOS ]]
+[[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.aetherix.Glint ]]
 
 # Fail closed if a future change bundles local configuration, links or extra files.
 (cd "$app" && find . ! -type d -print | LC_ALL=C sort) > "$work/files"

@@ -110,7 +110,7 @@ installed_cask=true
 app="$work/Applications/Glint.app"
 info="$app/Contents/Info.plist"
 [[ -d "$app" && ! -L "$app" ]] || { echo "Installed Glint.app missing or is a symlink." >&2; exit 1; }
-[[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.cetinhasan.Glint.macOS ]]
+[[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.aetherix.Glint ]]
 [[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == "$version" ]]
 [[ "$(plutil -extract GlintInstallChannel raw "$info")" == binary ]]
 codesign --verify --strict --deep --all-architectures "$app"

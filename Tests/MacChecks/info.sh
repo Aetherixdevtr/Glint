@@ -4,7 +4,7 @@ set -euo pipefail
 info="$1/Contents/Info.plist"
 [[ ! -e "$info" && ! -L "$info" ]]
 plutil -create xml1 "$info"
-plutil -insert CFBundleIdentifier -string com.cetinhasan.Glint.macOS "$info"
+plutil -insert CFBundleIdentifier -string com.aetherix.Glint "$info"
 plutil -insert CFBundleExecutable -string Glint "$info"
 plutil -insert CFBundleName -string Glint "$info"
 plutil -insert CFBundlePackageType -string APPL "$info"

@@ -29,7 +29,7 @@ version="$(plutil -extract CFBundleShortVersionString raw "$info")"
 if [[ ! -f "$app/Contents/Resources/ReleaseKey.pub" ]]; then
   echo 'Local preview only: no release key. In-app installation is disabled.' >&2
 fi
-[[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.cetinhasan.Glint.macOS ]]
+[[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.aetherix.Glint ]]
 [[ "$(plutil -extract GlintInstallChannel raw "$info")" == binary ]]
 codesign --verify --strict --all-architectures "$app"
 for architecture in arm64 x86_64; do

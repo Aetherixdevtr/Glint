@@ -26,7 +26,7 @@ public enum AntigravitySource: String, Sendable {
 
 public enum ServicePrivacy {
     // The app and its command-line hooks must read the same installation's consent.
-    public static let appDomain = Bundle.main.bundleIdentifier ?? "com.cetinhasan.Glint"
+    public static let appDomain = Bundle.main.bundleIdentifier ?? "com.aetherix.Glint.local"
 
     public static func activityKey(_ service: Assistant) -> String { "consent.activity.v1." + service.rawValue }
 
@@ -54,7 +54,7 @@ public enum ServicePrivacy {
         return (value as? String).flatMap(AntigravitySource.init(rawValue:))
     }
 
-    public static var isDevelopment: Bool { appDomain == "com.cetinhasan.Glint.dev" }
+    public static var isDevelopment: Bool { appDomain == "com.aetherix.Glint.dev" }
 
     public static let claudeSourceKey = "consent.claude.source.v1"
 

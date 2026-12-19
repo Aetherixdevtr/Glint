@@ -15,7 +15,7 @@ if [[ "$mode" == --install ]]; then exec "$project_dir/install.sh"; fi
 
 configuration="${CONFIGURATION:-debug}"
 bundle="$project_dir/dist/Glint.app"
-bundle_id="com.cetinhasan.Glint"
+bundle_id="com.aetherix.Glint.local"
 version="0.2.2"
 build_number="5"
 channel_plist=""
@@ -30,7 +30,7 @@ case "$mode" in
     shopt -u dotglob nullglob
     [[ -z "${stage_files[0]+present}" ]] || { echo 'Staging directory must be empty.' >&2; exit 1; }
     bundle="$stage/Glint.app"
-    bundle_id="com.cetinhasan.Glint.macOS"
+    bundle_id="com.aetherix.Glint"
     ;;
 esac
 if [[ "$mode" == --stage ]]; then
@@ -194,5 +194,5 @@ case "$mode" in
     ps -p "$pid" -o pid,rss,%cpu,comm
     ;;
   --logs) /usr/bin/log stream --info --predicate 'process == "Glint"' ;;
-  --telemetry) /usr/bin/log stream --info --predicate 'subsystem == "com.cetinhasan.Glint"' ;;
+  --telemetry) /usr/bin/log stream --info --predicate 'subsystem == "com.aetherix.Glint.local"' ;;
 esac

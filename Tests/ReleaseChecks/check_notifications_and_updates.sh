@@ -43,8 +43,8 @@ echo "  Bundle ID:  ${bundle_id:-<missing>}"
 echo "  Version:    ${version:-<missing>} (build ${build:-<missing>})"
 echo "  Channel:    ${channel:-<missing>}"
 
-if [[ "$bundle_id" != com.cetinhasan.Glint.macOS ]]; then
-  echo "  [WARN] Bundle ID is not com.cetinhasan.Glint.macOS -> UpdateController treats installation as unmanaged."
+if [[ "$bundle_id" != com.aetherix.Glint ]]; then
+  echo "  [WARN] Bundle ID is not com.aetherix.Glint -> UpdateController treats installation as unmanaged."
 fi
 
 if [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then

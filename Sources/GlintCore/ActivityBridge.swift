@@ -222,7 +222,7 @@ public final class ActivityListener: Sendable {
         let keys = ActivityBridge.services.map { _ in
             SymmetricKey(size: .bits256).withUnsafeBytes { Array($0) }
         }
-        let queue = DispatchQueue(label: "com.cetinhasan.Glint.activity")
+        let queue = DispatchQueue(label: "com.aetherix.Glint.activity")
         queue.setSpecific(key: queueKey, value: 1)
         let source = DispatchSource.makeReadSource(fileDescriptor: listener, queue: queue)
         self.source = source

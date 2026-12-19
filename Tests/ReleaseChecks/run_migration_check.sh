@@ -12,7 +12,7 @@ work="$(mktemp -d /private/tmp/glint-migration-runner.XXXXXXXX)"
 chmod 700 "$work"
 home="$work/home"
 mkdir -m 700 "$home"
-domain="com.cetinhasan.Glint.migration.$(uuidgen)"
+domain="com.aetherix.Glint.migration.$(uuidgen)"
 
 cleanup() {
   defaults delete "$domain" >/dev/null 2>&1 || true

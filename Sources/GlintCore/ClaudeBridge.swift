@@ -5,7 +5,7 @@ import Darwin
 /// The writer never forwards Claude's original status line or any arbitrary text.
 public enum ClaudeBridge {
     public static let inputLimit = 256 * 1024
-    private static let name = ServicePrivacy.isDevelopment ? "glint.dev.claude.v1" : "com.cetinhasan.glint.claude.v1"
+    private static let name = ServicePrivacy.isDevelopment ? "glint.dev.claude.v1" : "com.aetherix.glint.claude.v1"
     private static let packetLimit = 512
 
     // LaunchServices and a terminal shell can supply different values for TMPDIR.

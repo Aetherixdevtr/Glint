@@ -51,7 +51,7 @@ enum Installation: Sendable, Equatable {
     }
 
     static func detect(_ bundle: Bundle) -> Self? {
-        guard bundle.bundleIdentifier == "com.cetinhasan.Glint.macOS",
+        guard bundle.bundleIdentifier == "com.aetherix.Glint",
               let channel = bundle.infoDictionary?["GlintInstallChannel"] as? String else { return nil }
         return detect(channel: channel, app: bundle.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser)
     }
@@ -133,7 +133,7 @@ enum Installation: Sendable, Equatable {
               FileManager.default.isExecutableFile(atPath: executable.path),
               let data = try? Data(contentsOf: app.appendingPathComponent("Contents/Info.plist")),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              info["CFBundleIdentifier"] as? String == "com.cetinhasan.Glint.macOS",
+              info["CFBundleIdentifier"] as? String == "com.aetherix.Glint",
               info["CFBundleExecutable"] as? String == "Glint",
               info["GlintInstallChannel"] as? String == channel,
               info["CFBundleShortVersionString"] as? String == version.description else { throw UpdateFailure.invalid }

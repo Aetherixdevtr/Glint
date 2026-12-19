@@ -3,7 +3,7 @@ import Testing
 @testable import GlintCore
 
 struct ProviderConnectionTests {
-    private let executable = URL(fileURLWithPath: "/Applications/Hasan's Tools/Glint.app/Contents/MacOS/Glint")
+    private let executable = URL(fileURLWithPath: "/Applications/Example's Tools/Glint.app/Contents/MacOS/Glint")
 
     @Test func preserveExistingHooksAndRevokeOnlyOurs() throws {
         let existing = Data(#"{"other":true,"hooks":{"Stop":[{"hooks":[{"command":"existing"}]}],"custom":[]}}"#.utf8)
@@ -67,7 +67,7 @@ struct ProviderConnectionTests {
         }
         let data = try #require(try status.edit(nil, enabled: true, executable: executable))
         let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: [String: String]])
-        #expect(root["statusLine"]?["command"] == "'/Applications/Hasan'\\''s Tools/Glint.app/Contents/MacOS/Glint' --claude-status")
+        #expect(root["statusLine"]?["command"] == "'/Applications/Example'\\''s Tools/Glint.app/Contents/MacOS/Glint' --claude-status")
     }
 
     @Test func optInRequiredForEachService() throws {

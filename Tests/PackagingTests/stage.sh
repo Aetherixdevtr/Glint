@@ -33,7 +33,7 @@ verify_bundle() {
   local bundle="$1" version="$2" build_number="$3" channel="$4"
   local info signature
   info="$bundle/Contents/Info.plist"
-  [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.cetinhasan.Glint.macOS ]]
+  [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.aetherix.Glint ]]
   [[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == "$version" ]]
   [[ "$(plutil -extract CFBundleVersion raw "$info")" == "$build_number" ]]
   [[ "$(plutil -extract GlintInstallChannel raw "$info")" == "$channel" ]]

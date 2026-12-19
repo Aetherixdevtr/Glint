@@ -4,7 +4,7 @@ import GlintCore
 @MainActor
 final class Services: NSObject {
     private let defaults = UserDefaults.standard
-    private let worker = DispatchQueue(label: "com.cetinhasan.Glint.limits", qos: .utility, attributes: .concurrent)
+    private let worker = DispatchQueue(label: "com.aetherix.Glint.limits", qos: .utility, attributes: .concurrent)
     private var quotaSchedules: [Assistant: QuotaSchedule] = [:]
     private var history: [Assistant: LimitHistory] = [:]
     private var lowQuotaHistory: [Assistant: LowQuotaHistory] = [:]
